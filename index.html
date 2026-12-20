@@ -212,15 +212,9 @@
         </div>
       </div>
 
-      <!-- 單人設定 -->
+      <!-- 單人設定：不顯示幾號，只留可選填的名字 -->
       <div class="card hidden" id="singleCard">
-        <p class="label">目前發言者</p>
-        <div class="stepper">
-          <button id="spkMinus">−</button>
-          <div class="val" id="spkVal">1 號</div>
-          <button id="spkPlus">＋</button>
-        </div>
-        <div style="height:10px"></div>
+        <p class="label">發言者名字（可不填）</p>
         <input id="spkName" maxlength="12" placeholder="名字（可不填，例如：小明）">
       </div>
 
@@ -269,7 +263,7 @@
 <!-- 全螢幕大字 -->
 <div id="fsOverlay" class="hidden" role="dialog" aria-label="全螢幕大字">
   <button id="fsExit">✕ 結束全螢幕</button>
-  <div class="fs-speaker" id="fsSpeaker">1 號 發言</div>
+  <div class="fs-speaker" id="fsSpeaker"></div>
   <div class="fs-next" id="fsNext"></div>
   <div class="fs-clock" id="fsClock">1:30</div>
   <div class="fs-bar"><i id="fsBarFill" style="width:100%"></i></div>
@@ -472,7 +466,7 @@ function fmt(ms){
 }
 function speakerText(){
   if(S.rot&&S.players.length)return playerLabel(S.cur);
-  return S.speakerName? (S.speakerNo+" 號 · "+S.speakerName) : (S.speakerNo+" 號");
+  return S.speakerName||""; // 單人模式不顯示幾號，有填名字才顯示名字
 }
 function nextText(){
   if(!S.rot||S.finished)return "";
@@ -496,6 +490,7 @@ function chipHtml(i,clickable){
 function renderRosters(){
   const show=S.rot&&S.players.length>0;
   if(mode!=="viewer"){
+    $("roster").classList.toggle("hidden",!show); // 單人模式不顯示號碼框框
     const html=show?S.players.map((_,i)=>chipHtml(i,true)).join(""):"";
     if(html!==rosterCache){rosterCache=html;$("roster").innerHTML=html;}
   }
@@ -518,8 +513,9 @@ function render(){
   const fill=$("barFill");fill.style.width=pct+"%";
   fill.className=(cls==="done"?"danger":cls);
 
-  const spk=S.finished?"🎉 全部發言完成":speakerText()+" 發言";
+  const spk=S.finished?"🎉 全部發言完成":(speakerText()?speakerText()+" 發言":"");
   $("speakerLabel").textContent=spk;
+  $("speakerLabel").classList.toggle("hidden",!spk); // 單人模式沒填名字就不留空框
   const showDir=S.rot&&S.players.length>0&&!S.finished;
   $("dirLabel").classList.toggle("hidden",!showDir);
   if(showDir)$("dirLabel").firstElementChild.textContent=dirText();
@@ -542,6 +538,7 @@ function render(){
   // 全螢幕大字同步更新
   if(!$("fsOverlay").classList.contains("hidden")){
     $("fsSpeaker").textContent=spk;
+    $("fsSpeaker").classList.toggle("hidden",!spk);
     $("fsNext").innerHTML=(showDir?dirText()+(nx?"　":""):"")+nx+
       (extText?'　<span class="fs-ext">'+extText+"</span>":"")+
       (extSum?'　<span class="fs-ext">⏱ '+escapeHtml(extSum)+"</span>":"");
@@ -561,7 +558,6 @@ function render(){
     $("singleCard").classList.toggle("hidden",S.rot);
     $("btnPrev").classList.toggle("hidden",!S.rot);
     $("durLabel").textContent=S.rot?"每位發言時間（秒）":"發言時間（秒）";
-    $("spkVal").textContent=S.speakerNo+" 號";
     $("cntVal").textContent=playerCount+" 人";
     $("startVal").textContent="第 "+startAt+" 位";
     $("btnDirFwd").classList.toggle("sel",S.dir>0);
@@ -913,8 +909,6 @@ $("presets").addEventListener("click",e=>{
 });
 $("durMinus").onclick=()=>setDuration(S.duration-5);
 $("durPlus").onclick=()=>setDuration(S.duration+5);
-$("spkMinus").onclick=()=>{S.speakerNo=Math.max(1,S.speakerNo-1);hostChanged();};
-$("spkPlus").onclick=()=>{S.speakerNo=Math.min(99,S.speakerNo+1);hostChanged();};
 $("spkName").addEventListener("input",e=>{if(!S.rot){S.speakerName=e.target.value.trim();hostChanged();}});
 function toggleStartPause(){
   if(S.finished){restartRound(true);return;}
@@ -951,8 +945,7 @@ $("btnReset").onclick=()=>{
 };
 $("btnNext").onclick=()=>{
   if(S.rot){advance(S.running);return;}
-  clearExtMarks(); // 單人模式換下一位：上一位的延長標記不帶到下一位
-  S.speakerNo=Math.min(99,S.speakerNo+1);
+  clearExtMarks(); // 單人模式換下一位：上一位的延長標記不帶到下一位，也不顯示幾號
   S.speakerName="";$("spkName").value="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
