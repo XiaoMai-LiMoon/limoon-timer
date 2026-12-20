@@ -12,63 +12,77 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
     font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
-  body{min-height:100dvh;padding:env(safe-area-inset-top) 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));}
+  body{min-height:100dvh;padding:env(safe-area-inset-top) 10px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));}
   .wrap{max-width:560px;margin:0 auto}
-  h1{font-size:26px;margin:18px 0 4px;text-align:center}
-  .sub{color:var(--muted);text-align:center;margin:0 0 20px;font-size:14px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:14px}
-  button{font-family:inherit;border:none;border-radius:12px;cursor:pointer;color:var(--text);
-    background:var(--card2);font-size:16px;padding:14px 10px;transition:transform .05s}
+  h1{font-size:20px;margin:8px 0 2px;text-align:center}
+  .sub{color:var(--muted);text-align:center;margin:0 0 8px;font-size:13px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px;margin-bottom:7px}
+  button{font-family:inherit;border:none;border-radius:10px;cursor:pointer;color:var(--text);
+    background:var(--card2);font-size:15px;line-height:1.3;padding:9px 8px;transition:transform .05s}
   button:active{transform:scale(.97)}
   button.primary{background:var(--accent);color:#fff;font-weight:700}
   button.danger{background:var(--danger);color:#fff;font-weight:700}
   .closedbanner{background:rgba(255,77,94,.14);border:1px solid var(--danger);border-radius:12px;
-    padding:14px;margin:12px 0 4px;text-align:center;font-size:16px;font-weight:700;line-height:1.6}
-  .confirmbox{margin-top:10px;background:var(--bg);border:1px solid var(--danger);border-radius:12px;padding:12px}
-  .confirmbox p{margin:0 0 10px;font-size:14px;line-height:1.6;text-align:center}
-  button.big{width:100%;font-size:19px;padding:18px}
+    padding:10px;margin:8px 0 2px;text-align:center;font-size:15px;font-weight:700;line-height:1.5}
+  .confirmbox{margin-top:8px;background:var(--bg);border:1px solid var(--danger);border-radius:12px;padding:10px}
+  .confirmbox p{margin:0 0 8px;font-size:14px;line-height:1.5;text-align:center}
+  button.big{width:100%;font-size:17px;padding:11px}
+  button.wide{width:100%;padding:9px 8px}
   button.sel{background:var(--accent);color:#fff;font-weight:700}
   button:disabled{opacity:.45}
   input{font-family:inherit;background:var(--bg);border:1px solid var(--border);color:var(--text);
-    border-radius:12px;padding:14px;font-size:18px;width:100%;text-align:center}
-  input.code{text-transform:uppercase;letter-spacing:6px;font-weight:700;font-size:24px}
-  .row{display:flex;gap:10px}
+    border-radius:10px;padding:11px;font-size:17px;width:100%;text-align:center}
+  input.code{text-transform:uppercase;letter-spacing:5px;font-weight:700;font-size:21px}
+  .row{display:flex;gap:8px}
   .row>*{flex:1}
-  .label{color:var(--muted);font-size:13px;margin:0 0 8px}
-  .hint{color:var(--muted);font-size:12px;line-height:1.6;margin:8px 0 0}
-  .roomcode{font-size:clamp(26px,8vw,40px);font-weight:800;letter-spacing:4px;text-align:center;margin:4px 0;word-break:break-all}
-  .status{text-align:center;font-size:13px;color:var(--muted)}
-  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--danger);margin-right:6px;vertical-align:1px}
+  .label{color:var(--muted);font-size:12px;margin:0 0 6px}
+  .hint{color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0 0}
+  .roomrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 10px}
+  .roomrow .label{margin:0}
+  .roomcode{font-size:26px;font-weight:800;letter-spacing:2px}
+  .status{text-align:center;font-size:12px;color:var(--muted);margin:0}
+  .status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-right:5px;vertical-align:1px}
   .status.on .dot{background:var(--ok)}
-  .speaker{text-align:center;font-size:26px;font-weight:800;margin:8px 0 0;min-height:34px}
-  .nextup{text-align:center;color:var(--muted);font-size:16px;margin:2px 0 0;min-height:22px}
+  #inviteBox{margin-top:8px}
+  #inviteBox button{padding:9px 6px;font-size:14px}
+  .speakerline{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;margin-top:8px}
+  .speaker{font-size:21px;font-weight:800}
+  .nextup{text-align:center;color:var(--muted);font-size:14px;margin:2px 0 0}
   .nextup b{color:var(--text)}
-  .dirlabel{text-align:center;margin:6px 0 0}
   .dirlabel span{display:inline-block;background:var(--card2);border:1px solid var(--border);
-    border-radius:99px;padding:4px 14px;font-size:14px;font-weight:700;color:var(--warn)}
-  .clock{text-align:center;font-size:clamp(84px,26vw,140px);font-weight:800;line-height:1.05;
-    font-variant-numeric:tabular-nums;letter-spacing:2px;margin:2px 0}
+    border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700;color:var(--warn)}
+  .clock{text-align:center;font-size:clamp(56px,16vw,84px);font-weight:800;line-height:1.05;
+    font-variant-numeric:tabular-nums;letter-spacing:2px;margin:0}
   .clock.warn{color:var(--warn)}
   .clock.danger{color:var(--danger);animation:pulse .6s infinite alternate}
   .clock.done{color:var(--danger)}
   @keyframes pulse{from{opacity:1}to{opacity:.45}}
   @media (prefers-reduced-motion:reduce){.clock.danger{animation:none}}
-  .bar{height:12px;background:var(--card2);border-radius:99px;overflow:hidden;margin:8px 0 4px}
+  .bar{height:9px;background:var(--card2);border-radius:99px;overflow:hidden;margin:6px 0 2px}
   .bar>i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s linear}
   .bar>i.warn{background:var(--warn)} .bar>i.danger{background:var(--danger)}
-  .state{text-align:center;color:var(--muted);font-size:15px;min-height:22px;margin:4px 0 0}
-  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border:1px solid var(--border);
-    border-radius:14px;padding:6px;margin-bottom:14px}
-  .seg button{background:transparent;padding:12px 6px;font-size:16px}
+  .staterow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin-top:4px}
+  .state{text-align:center;color:var(--muted);font-size:14px;margin:0}
+  .fsbtn{padding:8px 12px;font-size:14px;border-radius:99px;white-space:nowrap}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .grid4 button{padding:9px 2px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .grid3 button{padding:10px 4px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border:1px solid var(--border);
+    border-radius:12px;padding:4px;margin-bottom:10px}
+  .seg button{background:transparent;padding:9px 6px;font-size:15px}
   .seg button.sel{background:var(--accent)}
-  .stepper{display:flex;align-items:center;gap:10px}
-  .stepper button{width:56px;flex:none;font-size:22px;padding:10px 0}
-  .stepper .val{flex:1;text-align:center;font-size:22px;font-weight:700}
-  .roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .chip{padding:9px 12px;border-radius:99px;font-size:14px;background:var(--card2);border:1px solid var(--border);
-    min-height:40px}
+  .stepper{display:flex;align-items:center;gap:8px}
+  .stepper button{width:48px;flex:none;font-size:19px;padding:8px 0}
+  .stepper .val{flex:1;text-align:center;font-size:19px;font-weight:700}
+  .setup2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .setup2 .label{text-align:center}
+  .setup2 .stepper button{width:40px;font-size:18px;padding:7px 0}
+  .setup2 .stepper .val{font-size:16px}
+  .roster{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{padding:6px 9px;border-radius:99px;font-size:13px;background:var(--card2);border:1px solid var(--border);
+    min-height:32px}
   .chip.cur{background:var(--accent);color:#fff;font-weight:800;border-color:var(--accent)}
   .chip.done{opacity:.55}
   .chip.done::after{content:" ✓"}
@@ -80,18 +94,27 @@
   .fs-ext{color:var(--warn);font-weight:700}
   span.chip{display:inline-flex;align-items:center}
   .hidden{display:none!important}
-  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:16px;line-height:1.7}
-  .copyright{color:var(--muted);opacity:.75;font-size:12px;text-align:center;margin:22px 0 4px}
-  .toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:8px;line-height:1.5}
+  .copyright{color:var(--muted);opacity:.75;font-size:11px;text-align:center;margin:10px 0 2px}
+  /* 可收合的次要設定區：平常只佔一行標題，點開才展開 */
+  details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+    justify-content:space-between;gap:8px;font-size:15px;font-weight:700;padding:2px 0}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary::after{content:"展開 ▾";color:var(--accent);font-size:13px;font-weight:700;flex:none}
+  details.fold[open]>summary::after{content:"收合 ▴"}
+  .foldbody{margin-top:10px}
+  #btnStartPause{font-size:18px;padding:12px}
+  #dirToggleBox{margin-top:8px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
   .toggle span{font-size:15px}
-  .switch{width:52px;height:30px;border-radius:99px;background:var(--card2);position:relative;flex:none;padding:0}
-  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
-  .switch.on{background:var(--accent)} .switch.on::after{left:25px}
-  .soundgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .soundgrid button{padding:11px 4px;font-size:15px}
+  .switch{width:48px;height:28px;border-radius:99px;background:var(--card2);position:relative;flex:none;padding:0}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+  .switch.on{background:var(--accent)} .switch.on::after{left:23px}
+  .soundgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .soundgrid button{padding:9px 2px;font-size:14px}
   .soundgrid.locked button{opacity:.5}
   .soundgrid.locked button.sel{opacity:1;outline:2px solid var(--warn);outline-offset:1px}
-  .soundsep{height:1px;background:var(--border);margin:12px 0}
+  .soundsep{height:1px;background:var(--border);margin:10px 0}
 
   /* 全螢幕大字 */
   #fsOverlay{position:fixed;inset:0;z-index:50;background:#070b16;color:var(--text);
@@ -132,8 +155,7 @@
     <div class="card">
       <p class="label">我來觀看，輸入房間代碼</p>
       <input class="code" id="joinCode" placeholder="ABC123" autocomplete="off">
-      <div style="height:10px"></div>
-      <button class="big" id="btnJoin">加入房間</button>
+      <button class="big" id="btnJoin" style="margin-top:8px">加入房間</button>
     </div>
     <div class="card">
       <p class="label">單機模式（不用連線，只有這台手機看）</p>
@@ -141,153 +163,165 @@
     </div>
   </section>
 
-  <!-- 計時畫面（主持／觀看／單機共用） -->
+  <!-- 計時畫面（主持／觀看／單機共用）：倒數與主要控制在上，次要設定收合 -->
   <section id="stage" class="hidden">
     <div class="card">
       <div id="roomInfo">
-        <p class="label" style="text-align:center" id="roomLabel">房間代碼</p>
-        <div class="roomcode" id="roomCode">------</div>
-        <p class="status" id="connStatus"><span class="dot"></span><span id="connText">連線中…</span></p>
-        <p class="status hidden" id="viewerCount"></p>
+        <div class="roomrow">
+          <span class="label" id="roomLabel">房間代碼</span>
+          <span class="roomcode" id="roomCode">------</span>
+          <span class="status" id="connStatus"><span class="dot"></span><span id="connText">連線中…</span></span>
+          <span class="status hidden" id="viewerCount"></span>
+        </div>
         <div id="inviteBox" class="hidden">
-          <div style="height:12px"></div>
           <div class="grid2">
             <button class="primary" id="btnCopyInvite">📋 複製邀請訊息</button>
             <button id="btnCopyCode">複製代碼</button>
           </div>
-          <p class="foot" style="margin-top:8px">邀請訊息包含網站連結和房間代碼，傳到群組大家點連結就直接加入；也可以整段貼到代碼欄，或只唸 6 碼代碼。</p>
+          <p class="foot" style="margin-top:5px">傳到群組點連結直接加入，也可唸 6 碼代碼。</p>
         </div>
       </div>
       <div class="closedbanner hidden" id="closedBanner">🚪 主持人已離開，房間已關閉<br>倒數已停止，不會再響提示音</div>
-      <div class="speaker" id="speakerLabel">尚未開始</div>
-      <p class="dirlabel hidden" id="dirLabel"><span></span></p>
-      <p class="dirlabel extlabel hidden" id="extLabel"><span></span></p>
+      <div class="speakerline">
+        <span class="speaker" id="speakerLabel">尚未開始</span>
+        <span class="dirlabel hidden" id="dirLabel"><span></span></span>
+        <span class="dirlabel extlabel hidden" id="extLabel"><span></span></span>
+      </div>
       <p class="nextup hidden" id="nextLabel"></p>
       <div class="clock" id="clock">1:30</div>
       <div class="bar"><i id="barFill" style="width:100%"></i></div>
-      <p class="state" id="stateText"></p>
+      <div class="staterow">
+        <p class="state" id="stateText"></p>
+        <button class="fsbtn" id="btnFullscreen">⛶ 全螢幕大字</button>
+      </div>
       <div class="roster hidden" id="viewerRoster" style="justify-content:center"></div>
-      <div style="height:12px"></div>
-      <button class="big" id="btnFullscreen">⛶ 全螢幕大字</button>
     </div>
 
     <!-- 主持控制 -->
     <div id="controls">
-      <div class="seg" role="tablist" aria-label="計時模式">
-        <button id="btnModeRot" class="sel">🔄 輪流計時</button>
-        <button id="btnModeSingle">👤 單人發言</button>
-      </div>
-
-      <!-- 輪流設定 -->
-      <div class="card" id="rotCard">
-        <div>
-          <p class="label">玩家人數（照號碼輪流）</p>
-          <div class="stepper">
-            <button id="cntMinus" aria-label="減少人數">−</button>
-            <div class="val" id="cntVal">12 人</div>
-            <button id="cntPlus" aria-label="增加人數">＋</button>
-          </div>
-        </div>
-        <div style="height:14px"></div>
-        <p class="label">從第幾位開始</p>
-        <div class="stepper">
-          <button id="startMinus" aria-label="起始往前">−</button>
-          <div class="val" id="startVal">第 1 位</div>
-          <button id="startPlus" aria-label="起始往後">＋</button>
-        </div>
-        <div style="height:10px"></div>
-        <button class="big" id="btnRandomStart">🎲 隨機一位開始</button>
-        <div style="height:14px"></div>
-        <p class="label">發言方向（隨時可切換，下一位照這個方向）</p>
-        <div class="seg" style="margin-bottom:0" aria-label="發言方向">
-          <button id="btnDirFwd">➡ 順序發言</button>
-          <button id="btnDirRev">⬅ 逆序發言</button>
-        </div>
-        <p class="hint">預設看開頭號碼：1～9 號順序（號碼往上），10 號以上逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
-        <div class="roster" id="roster"></div>
-        <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是整場遊戲累計延長的秒數（下一輪保留繼續累加，按「新遊戲」才清除）。</p>
-        <div style="height:10px"></div>
-        <div class="grid2">
-          <button id="btnOutNext">目前出局，換下一位</button>
-          <button id="btnRestartRound">↺ 整輪重來</button>
-        </div>
-        <div style="height:10px"></div>
-        <button class="big" id="btnNewGame">🆕 新遊戲（清除加時標記）</button>
-        <div class="confirmbox hidden" id="newGameConfirm">
-          <p>確定開始新遊戲？<br>全部加時標記、出局與已發言都會清除，回到開頭重新開始。</p>
-          <div class="grid2">
-            <button class="danger" id="btnNewGameYes">確定清除</button>
-            <button id="btnNewGameCancel">取消</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 單人模式：不顯示幾號、沒有名字輸入框，只留倒數、時間設定與控制按鈕 -->
-      <div class="card">
-        <p class="label" id="durLabel">每位發言時間（秒）</p>
-        <div class="grid4" id="presets">
-          <button data-sec="15">15</button>
-          <button data-sec="30">30</button>
-          <button data-sec="45">45</button>
-          <button data-sec="60">60</button>
-          <button data-sec="75">75</button>
-          <button data-sec="90">90</button>
-          <button data-sec="120">120</button>
-          <button data-sec="150">150</button>
-        </div>
-        <div style="height:10px"></div>
-        <div class="stepper">
-          <button id="durMinus">−5</button>
-          <div class="val" id="durVal">90 秒</div>
-          <button id="durPlus">＋5</button>
-        </div>
-        <p class="hint" style="text-align:center">可設定 5～150 秒</p>
-      </div>
       <div class="card">
         <button class="primary big" id="btnStartPause">▶ 開始</button>
-        <div style="height:10px"></div>
         <div id="dirToggleBox">
-          <button class="big" id="btnDirToggle">➡ 目前順序發言，點我切換逆序</button>
-          <div style="height:10px"></div>
+          <button class="wide" id="btnDirToggle">➡ 目前順序發言，點我切換逆序</button>
         </div>
-        <div class="grid2">
+        <div class="grid3" style="margin-top:8px">
           <button id="btnAdd30">＋30 秒</button>
           <button id="btnAdd60">＋60 秒</button>
+          <button id="btnReset">↺ 重置這位</button>
           <button id="btnPrev">⬅ 上一位</button>
           <button id="btnNext">下一位 ➜</button>
-          <button id="btnReset">↺ 重置這位</button>
-          <button id="btnFullscreen2">⛶ 全螢幕大字</button>
+          <button id="btnFullscreen2">⛶ 全螢幕</button>
         </div>
       </div>
+
+      <!-- 模式與時間（次要設定，收合） -->
+      <details class="card fold">
+        <summary id="setupSummary">⚙ 模式與時間（輪流 · 90 秒）</summary>
+        <div class="foldbody">
+          <div class="seg" role="tablist" aria-label="計時模式">
+            <button id="btnModeRot" class="sel">🔄 輪流計時</button>
+            <button id="btnModeSingle">👤 單人發言</button>
+          </div>
+          <p class="label" id="durLabel">每位發言時間（秒）</p>
+          <div class="grid4" id="presets">
+            <button data-sec="15">15</button>
+            <button data-sec="30">30</button>
+            <button data-sec="45">45</button>
+            <button data-sec="60">60</button>
+            <button data-sec="75">75</button>
+            <button data-sec="90">90</button>
+            <button data-sec="120">120</button>
+            <button data-sec="150">150</button>
+          </div>
+          <div class="stepper" style="margin-top:8px">
+            <button id="durMinus">−5</button>
+            <div class="val" id="durVal">90 秒</div>
+            <button id="durPlus">＋5</button>
+          </div>
+          <p class="hint" style="text-align:center;margin-top:4px">可設定 5～150 秒</p>
+        </div>
+      </details>
+
+      <!-- 輪流設定（次要設定，收合；單人模式整區隱藏） -->
+      <details class="card fold" id="rotCard">
+        <summary id="rotSummary">🔄 輪流設定（12 人 · 第 1 位開始 · 順序）</summary>
+        <div class="foldbody">
+          <div class="setup2">
+            <div>
+              <p class="label">玩家人數（照號碼輪流）</p>
+              <div class="stepper">
+                <button id="cntMinus" aria-label="減少人數">−</button>
+                <div class="val" id="cntVal">12 人</div>
+                <button id="cntPlus" aria-label="增加人數">＋</button>
+              </div>
+            </div>
+            <div>
+              <p class="label">從第幾位開始</p>
+              <div class="stepper">
+                <button id="startMinus" aria-label="起始往前">−</button>
+                <div class="val" id="startVal">第 1 位</div>
+                <button id="startPlus" aria-label="起始往後">＋</button>
+              </div>
+            </div>
+          </div>
+          <button class="wide" id="btnRandomStart" style="margin-top:8px">🎲 隨機一位開始</button>
+          <p class="label" style="margin-top:10px">發言方向（隨時可切換，下一位照這個方向）</p>
+          <div class="seg" style="margin-bottom:0" aria-label="發言方向">
+            <button id="btnDirFwd">➡ 順序發言</button>
+            <button id="btnDirRev">⬅ 逆序發言</button>
+          </div>
+          <p class="hint">預設看開頭號碼：1～9 號順序（號碼往上），10 號以上逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
+          <div class="roster" id="roster"></div>
+          <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是整場遊戲累計延長的秒數（下一輪保留繼續累加，按「新遊戲」才清除）。</p>
+          <div class="grid2" style="margin-top:8px">
+            <button id="btnOutNext">目前出局，換下一位</button>
+            <button id="btnRestartRound">↺ 整輪重來</button>
+          </div>
+          <button class="wide" id="btnNewGame" style="margin-top:8px">🆕 新遊戲（清除加時標記）</button>
+          <div class="confirmbox hidden" id="newGameConfirm">
+            <p>確定開始新遊戲？<br>全部加時標記、出局與已發言都會清除，回到開頭重新開始。</p>
+            <div class="grid2">
+              <button class="danger" id="btnNewGameYes">確定清除</button>
+              <button id="btnNewGameCancel">取消</button>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
-    <div class="card">
-      <p class="label" id="soundTitle">🔔 聲音設定（這台手機自己的設定，點選會試聽）</p>
-      <p class="hint hidden" id="soundLockHint" style="margin:0 0 8px">提示音與時間到聲音由主持人控制，全場一致，觀看者不能改選（點按鈕可試聽）；下面的聲音開關與震動還是你自己控制，不想聽可以關掉。</p>
-      <div class="toggle"><span>聲音開關</span><button class="switch on" id="swSound" aria-label="聲音開關"></button></div>
-      <div class="toggle"><span>震動</span><button class="switch on" id="swVibrate" aria-label="震動開關"></button></div>
-      <div class="soundsep"></div>
-      <p class="label">最後 30 秒提示音</p>
-      <div class="soundgrid" id="promptSounds">
-        <button data-sound="soft">🎵 柔和</button>
-        <button data-sound="beep">📢 嗶聲</button>
-        <button data-sound="bell">🔔 鈴聲</button>
-        <button data-sound="chime">🛎 鐘聲</button>
-        <button data-sound="electronic">🎮 電子音</button>
-        <button data-sound="none">🔇 無聲</button>
+    <!-- 聲音設定（次要設定，收合） -->
+    <details class="card fold">
+      <summary id="soundTitle">🔔 聲音設定</summary>
+      <div class="foldbody">
+        <p class="hint hidden" id="soundLockHint" style="margin:0 0 6px">提示音與時間到聲音由主持人控制，全場一致，觀看者不能改選（點按鈕可試聽）；下面的聲音開關與震動還是你自己控制，不想聽可以關掉。</p>
+        <p class="hint" style="margin:0 0 4px">點選音效會試聽。</p>
+        <div class="grid2">
+          <div class="toggle"><span>聲音開關</span><button class="switch on" id="swSound" aria-label="聲音開關"></button></div>
+          <div class="toggle"><span>震動</span><button class="switch on" id="swVibrate" aria-label="震動開關"></button></div>
+        </div>
+        <div class="soundsep"></div>
+        <p class="label">最後 30 秒提示音</p>
+        <div class="soundgrid" id="promptSounds">
+          <button data-sound="soft">🎵 柔和</button>
+          <button data-sound="beep">📢 嗶聲</button>
+          <button data-sound="bell">🔔 鈴聲</button>
+          <button data-sound="chime">🛎 鐘聲</button>
+          <button data-sound="electronic">🎮 電子音</button>
+          <button data-sound="none">🔇 無聲</button>
+        </div>
+        <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。</p>
+        <div class="soundsep"></div>
+        <p class="label">時間到聲音</p>
+        <div class="soundgrid" id="endSounds">
+          <button data-sound="soft">🎵 柔和</button>
+          <button data-sound="beep">📢 嗶聲</button>
+          <button data-sound="bell">🔔 鈴聲</button>
+          <button data-sound="chime">🛎 鐘聲</button>
+          <button data-sound="electronic">🎮 電子音</button>
+          <button data-sound="none">🔇 無聲</button>
+        </div>
       </div>
-      <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。</p>
-      <div class="soundsep"></div>
-      <p class="label">時間到聲音</p>
-      <div class="soundgrid" id="endSounds">
-        <button data-sound="soft">🎵 柔和</button>
-        <button data-sound="beep">📢 嗶聲</button>
-        <button data-sound="bell">🔔 鈴聲</button>
-        <button data-sound="chime">🛎 鐘聲</button>
-        <button data-sound="electronic">🎮 電子音</button>
-        <button data-sound="none">🔇 無聲</button>
-      </div>
-    </div>
+    </details>
     <button class="big" id="btnLeave">離開</button>
     <p class="foot" id="stageFoot"></p>
   </section>
@@ -629,6 +663,8 @@ function render(){
     document.querySelectorAll("#presets button").forEach(b=>
       b.classList.toggle("sel",+b.dataset.sec===S.duration));
     $("btnStartPause").textContent=startPauseLabel(remain);
+    $("setupSummary").textContent="⚙ 模式與時間（"+(S.rot?"輪流":"單人")+" · "+S.duration+" 秒）";
+    $("rotSummary").textContent="🔄 輪流設定（"+playerCount+" 人 · 第 "+startAt+" 位開始 · "+(S.dir<0?"逆序":"順序")+"）";
   }
   /* 離開房間（mode 為空）或房間已關閉後，絕不再觸發任何提示音；
      切到背景時也不響（標記照樣消耗，回到前景不補響遲到的聲音） */
@@ -742,9 +778,9 @@ function renderSoundSettings(){
   $("endSounds").classList.toggle("locked",locked);
   $("soundLockHint").classList.toggle("hidden",!locked);
   $("soundTitle").textContent=locked
-    ?"🔔 聲音設定（由主持人控制，全場一致）"
-    :(mode==="host"?"🔔 聲音設定（你選的聲音會同步給所有觀看者，點選會試聽）"
-      :"🔔 聲音設定（這台手機自己的設定，點選會試聽）");
+    ?"🔔 聲音設定（主持人控制，全場一致）"
+    :(mode==="host"?"🔔 聲音設定（同步給觀看者）"
+      :"🔔 聲音設定");
 }
 setInterval(render,100);
 
@@ -985,15 +1021,15 @@ function enterStage(){
   $("roomInfo").classList.toggle("hidden",mode==="solo");
   updateViewerCount(); // 主持人一進房就看到「觀看中：0 台手機」，有人加入即跳增
   $("roomCode").textContent=room||"------";
-  $("roomLabel").textContent=mode==="host"?"房間代碼（唸給大家輸入，或傳邀請訊息）":"房間代碼";
+  $("roomLabel").textContent="房間代碼";
   $("inviteBox").classList.toggle("hidden",mode!=="host");
   $("closedBanner").classList.add("hidden");
   $("btnLeave").textContent=
     mode==="host"?"🚪 離開並關閉房間":
     mode==="viewer"?"離開房間":"離開";
   $("stageFoot").textContent=
-    mode==="host"?"你是主持人，只有你能控制計時。請保持此畫面開啟；離開或關閉頁面會關閉房間，觀看端倒數會停止。":
-    mode==="viewer"?"觀看模式：由主持人控制，你的手機會自動同步，提示音也跟主持人選的一致（聲音開關可自己關）。主持人離開時房間會關閉、倒數停止。":
+    mode==="host"?"你是主持人，只有你能控制計時；離開或關閉頁面會關閉房間。":
+    mode==="viewer"?"觀看模式：主持人控制、自動同步，提示音與主持人一致；主持人離開房間即關閉。":
     "單機模式：只有這台手機顯示。";
   renderSoundSettings();
   keepAwake();render();
