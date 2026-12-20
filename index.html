@@ -221,7 +221,11 @@
       <div class="card">
         <p class="label" id="durLabel">每位發言時間（秒）</p>
         <div class="grid4" id="presets">
+          <button data-sec="15">15</button>
+          <button data-sec="30">30</button>
+          <button data-sec="45">45</button>
           <button data-sec="60">60</button>
+          <button data-sec="75">75</button>
           <button data-sec="90">90</button>
           <button data-sec="120">120</button>
           <button data-sec="150">150</button>
@@ -232,6 +236,7 @@
           <div class="val" id="durVal">90 秒</div>
           <button id="durPlus">＋5</button>
         </div>
+        <p class="hint" style="text-align:center">可設定 5～150 秒</p>
       </div>
       <div class="card">
         <button class="primary big" id="btnStartPause">▶ 開始</button>
@@ -505,7 +510,11 @@ function render(){
   const remain=currentRemainMs();
   const pct=S.total>0?Math.max(0,Math.min(100,remain/(S.total*1000)*100)):0;
   let cls="";
-  if(remain<=0)cls="done";else if(remain<=10000)cls="danger";else if(remain<=30000)cls="warn";
+  /* 警示門檻隨總時長縮放：60 秒以上維持最後 30 秒黃、10 秒紅；
+     短時間（如 15 秒）不會一開始就變色 */
+  const warnAt=Math.min(30000,S.total*500);
+  const dangerAt=Math.min(10000,S.total*1000/3);
+  if(remain<=0)cls="done";else if(remain<=dangerAt)cls="danger";else if(remain<=warnAt)cls="warn";
 
   const clock=$("clock");
   clock.textContent=fmt(remain);
@@ -822,7 +831,7 @@ function rebuildPlayers(){
 /* ---- 主持控制 ---- */
 function hostChanged(){render();publishState();}
 function setDuration(sec){
-  S.duration=Math.max(60,Math.min(150,sec));
+  S.duration=Math.max(5,Math.min(150,sec)); // 不設 60 秒下限，最低 5 秒
   if(!S.running&&!S.finished){S.total=S.duration;S.remainMs=S.duration*1000;S.endsAt=null;}
   hostChanged();
 }
