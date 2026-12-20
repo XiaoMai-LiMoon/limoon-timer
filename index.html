@@ -12,7 +12,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
     font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
-  body{min-height:100dvh;padding:env(safe-area-inset-top) 16px calc(20px + env(safe-area-inset-bottom));}
+  body{min-height:100dvh;padding:env(safe-area-inset-top) 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));}
   .wrap{max-width:560px;margin:0 auto}
   h1{font-size:26px;margin:18px 0 4px;text-align:center}
   .sub{color:var(--muted);text-align:center;margin:0 0 20px;font-size:14px}
@@ -24,32 +24,50 @@
   button.big{width:100%;font-size:19px;padding:18px}
   button.sel{background:var(--accent);color:#fff;font-weight:700}
   button:disabled{opacity:.45}
-  input{font-family:inherit;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  input,textarea{font-family:inherit;background:var(--bg);border:1px solid var(--border);color:var(--text);
     border-radius:12px;padding:14px;font-size:18px;width:100%;text-align:center}
+  textarea{text-align:left;font-size:16px;line-height:1.6;resize:vertical;min-height:110px}
   input.code{text-transform:uppercase;letter-spacing:6px;font-weight:700;font-size:24px}
   .row{display:flex;gap:10px}
   .row>*{flex:1}
   .label{color:var(--muted);font-size:13px;margin:0 0 8px}
+  .hint{color:var(--muted);font-size:12px;line-height:1.6;margin:8px 0 0}
   .roomcode{font-size:clamp(26px,8vw,40px);font-weight:800;letter-spacing:4px;text-align:center;margin:4px 0;word-break:break-all}
   .status{text-align:center;font-size:13px;color:var(--muted)}
   .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--danger);margin-right:6px;vertical-align:1px}
   .status.on .dot{background:var(--ok)}
-  .speaker{text-align:center;font-size:22px;font-weight:700;margin:6px 0 0;min-height:30px}
+  .speaker{text-align:center;font-size:26px;font-weight:800;margin:8px 0 0;min-height:34px}
+  .nextup{text-align:center;color:var(--muted);font-size:16px;margin:2px 0 0;min-height:22px}
+  .nextup b{color:var(--text)}
   .clock{text-align:center;font-size:clamp(84px,26vw,140px);font-weight:800;line-height:1.05;
     font-variant-numeric:tabular-nums;letter-spacing:2px;margin:2px 0}
   .clock.warn{color:var(--warn)}
   .clock.danger{color:var(--danger);animation:pulse .6s infinite alternate}
   .clock.done{color:var(--danger)}
   @keyframes pulse{from{opacity:1}to{opacity:.45}}
+  @media (prefers-reduced-motion:reduce){.clock.danger{animation:none}}
   .bar{height:12px;background:var(--card2);border-radius:99px;overflow:hidden;margin:8px 0 4px}
   .bar>i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s linear}
   .bar>i.warn{background:var(--warn)} .bar>i.danger{background:var(--danger)}
   .state{text-align:center;color:var(--muted);font-size:15px;min-height:22px;margin:4px 0 0}
   .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border:1px solid var(--border);
+    border-radius:14px;padding:6px;margin-bottom:14px}
+  .seg button{background:transparent;padding:12px 6px;font-size:16px}
+  .seg button.sel{background:var(--accent)}
   .stepper{display:flex;align-items:center;gap:10px}
   .stepper button{width:56px;flex:none;font-size:22px;padding:10px 0}
   .stepper .val{flex:1;text-align:center;font-size:22px;font-weight:700}
+  .roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{padding:9px 12px;border-radius:99px;font-size:14px;background:var(--card2);border:1px solid var(--border);
+    min-height:40px}
+  .chip.cur{background:var(--accent);color:#fff;font-weight:800;border-color:var(--accent)}
+  .chip.done{opacity:.55}
+  .chip.done::after{content:" ✓"}
+  .chip.out{opacity:.45;text-decoration:line-through}
+  .chip.out::after{content:" 出局";text-decoration:none;font-size:12px}
+  span.chip{display:inline-flex;align-items:center}
   .hidden{display:none!important}
   .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:16px;line-height:1.7}
   .toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
@@ -57,12 +75,35 @@
   .switch{width:52px;height:30px;border-radius:99px;background:var(--card2);position:relative;flex:none;padding:0}
   .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
   .switch.on{background:var(--accent)} .switch.on::after{left:25px}
+
+  /* 全螢幕大字 */
+  #fsOverlay{position:fixed;inset:0;z-index:50;background:#070b16;color:var(--text);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));}
+  #fsOverlay .fs-speaker{font-size:clamp(30px,9vmin,84px);font-weight:800;text-align:center;line-height:1.15}
+  #fsOverlay .fs-next{font-size:clamp(17px,4.5vmin,40px);color:var(--muted);text-align:center;margin-top:1vmin;min-height:1.3em}
+  #fsOverlay .fs-next b{color:var(--text)}
+  #fsOverlay .fs-clock{font-size:36vmin;font-weight:800;line-height:1.02;letter-spacing:1px;
+    font-variant-numeric:tabular-nums;text-align:center}
+  #fsOverlay .fs-clock.warn{color:var(--warn)}
+  #fsOverlay .fs-clock.danger{color:var(--danger);animation:pulse .6s infinite alternate}
+  #fsOverlay .fs-clock.done{color:var(--danger)}
+  @media (prefers-reduced-motion:reduce){#fsOverlay .fs-clock.danger{animation:none}}
+  #fsOverlay .fs-bar{width:min(92vw,900px);height:14px;background:#1c2745;border-radius:99px;overflow:hidden}
+  #fsOverlay .fs-bar>i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .2s linear}
+  #fsOverlay .fs-bar>i.warn{background:var(--warn)} #fsOverlay .fs-bar>i.danger{background:var(--danger)}
+  #fsOverlay .fs-state{color:var(--muted);font-size:clamp(15px,3.6vmin,30px);margin-top:1.6vmin;min-height:1.3em;text-align:center}
+  #fsOverlay .fs-controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2.4vmin}
+  #fsOverlay .fs-controls button{background:#1c2745;font-size:17px;padding:14px 22px;border-radius:14px}
+  #fsOverlay .fs-controls button.primary{background:var(--accent)}
+  #fsExit{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;background:#1c2745;
+    font-size:15px;padding:11px 16px;border-radius:99px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>⏱ 發言計時器</h1>
-  <p class="sub">一人控制 · 多台手機同步觀看</p>
+  <p class="sub">輪流計時 · 一人控制 · 多台手機同步觀看</p>
 
   <!-- 首頁 -->
   <section id="home">
@@ -101,14 +142,62 @@
         </div>
       </div>
       <div class="speaker" id="speakerLabel">尚未開始</div>
+      <p class="nextup hidden" id="nextLabel"></p>
       <div class="clock" id="clock">1:30</div>
       <div class="bar"><i id="barFill" style="width:100%"></i></div>
       <p class="state" id="stateText"></p>
+      <div class="roster hidden" id="viewerRoster" style="justify-content:center"></div>
+      <div style="height:12px"></div>
+      <button class="big" id="btnFullscreen">⛶ 全螢幕大字</button>
     </div>
 
     <!-- 主持控制 -->
     <div id="controls">
-      <div class="card">
+      <div class="seg" role="tablist" aria-label="計時模式">
+        <button id="btnModeRot" class="sel">🔄 輪流計時</button>
+        <button id="btnModeSingle">👤 單人發言</button>
+      </div>
+
+      <!-- 輪流設定 -->
+      <div class="card" id="rotCard">
+        <div class="seg" style="margin-bottom:12px" aria-label="名單來源">
+          <button id="btnSrcCount" class="sel">用人數</button>
+          <button id="btnSrcList">貼名單</button>
+        </div>
+        <div id="srcCountBox">
+          <p class="label">玩家人數（照號碼輪流）</p>
+          <div class="stepper">
+            <button id="cntMinus" aria-label="減少人數">−</button>
+            <div class="val" id="cntVal">12 人</div>
+            <button id="cntPlus" aria-label="增加人數">＋</button>
+          </div>
+        </div>
+        <div id="srcListBox" class="hidden">
+          <p class="label">名單（每行一位，照這個順序輪流）</p>
+          <textarea id="nameList" placeholder="小明&#10;小華&#10;阿哲"></textarea>
+          <div style="height:10px"></div>
+          <button class="big" id="btnApplyList">套用名單並重新開始輪次</button>
+        </div>
+        <div style="height:14px"></div>
+        <p class="label">從第幾位開始</p>
+        <div class="stepper">
+          <button id="startMinus" aria-label="起始往前">−</button>
+          <div class="val" id="startVal">第 1 位</div>
+          <button id="startPlus" aria-label="起始往後">＋</button>
+        </div>
+        <div style="height:10px"></div>
+        <button class="big" id="btnRandomStart">🎲 隨機一位開始</button>
+        <div class="roster" id="roster"></div>
+        <p class="hint">點上面的號碼／名字可以標記出局（不再輪到），再點一次恢復。✓ 是已發言。</p>
+        <div style="height:10px"></div>
+        <div class="grid2">
+          <button id="btnOutNext">目前出局，換下一位</button>
+          <button id="btnRestartRound">↺ 整輪重來</button>
+        </div>
+      </div>
+
+      <!-- 單人設定 -->
+      <div class="card hidden" id="singleCard">
         <p class="label">目前發言者</p>
         <div class="stepper">
           <button id="spkMinus">−</button>
@@ -118,8 +207,9 @@
         <div style="height:10px"></div>
         <input id="spkName" maxlength="12" placeholder="名字（可不填，例如：小明）">
       </div>
+
       <div class="card">
-        <p class="label">發言時間（秒）</p>
+        <p class="label" id="durLabel">每位發言時間（秒）</p>
         <div class="grid4" id="presets">
           <button data-sec="60">60</button>
           <button data-sec="90">90</button>
@@ -139,8 +229,10 @@
         <div class="grid2">
           <button id="btnAdd30">＋30 秒</button>
           <button id="btnAdd60">＋60 秒</button>
-          <button id="btnReset">↺ 重置</button>
+          <button id="btnPrev">⬅ 上一位</button>
           <button id="btnNext">下一位 ➜</button>
+          <button id="btnReset">↺ 重置這位</button>
+          <button id="btnFullscreen2">⛶ 全螢幕大字</button>
         </div>
       </div>
     </div>
@@ -152,6 +244,21 @@
     <button class="big" id="btnLeave">離開</button>
     <p class="foot" id="stageFoot"></p>
   </section>
+</div>
+
+<!-- 全螢幕大字 -->
+<div id="fsOverlay" class="hidden" role="dialog" aria-label="全螢幕大字">
+  <button id="fsExit">✕ 結束全螢幕</button>
+  <div class="fs-speaker" id="fsSpeaker">1 號 發言</div>
+  <div class="fs-next" id="fsNext"></div>
+  <div class="fs-clock" id="fsClock">1:30</div>
+  <div class="fs-bar"><i id="fsBarFill" style="width:100%"></i></div>
+  <div class="fs-state" id="fsState"></div>
+  <div class="fs-controls" id="fsControls">
+    <button class="primary" id="fsStartPause">▶ 開始</button>
+    <button id="fsAdd30">＋30 秒</button>
+    <button id="fsNextBtn">下一位 ➜</button>
+  </div>
 </div>
 
 <script>
@@ -272,9 +379,44 @@ let hostFingerprint=null, expectedFingerprint=null; // 指紋只放在邀請訊�
 
 const S={ // 計時狀態（主持端為權威來源；觀看端由訊息更新）
   speakerNo:1, speakerName:"", duration:90, total:90,
-  running:false, endsAt:null, remainMs:90000, finished:false
+  running:false, endsAt:null, remainMs:90000,
+  rot:true, players:[], cur:0, finished:false   // 輪流計時
 };
+let playerCount=12, startAt=1, listSource=false; // 主持端輪流設定（不需同步的部份）
 let soundOn=true, vibrateOn=true, alertedFor=null, audioCtx=null, wakeLock=null;
+let rosterCache="", viewerRosterCache="";
+
+function makePlayers(n){return Array.from({length:n},()=>({name:"",out:false,done:false}));}
+S.players=makePlayers(playerCount);
+function playerLabel(i){
+  const p=S.players[i];if(!p)return (i+1)+" 號";
+  return p.name?((i+1)+" 號 · "+p.name):((i+1)+" 號");
+}
+function syncSpeakerFromCur(){
+  if(S.rot&&S.players.length){
+    S.speakerNo=S.cur+1;
+    S.speakerName=S.players[S.cur]?S.players[S.cur].name:"";
+  }
+}
+/* 從 from 之後（環狀）找下一位還沒發言、未出局的人；找不到回 -1 */
+function findNext(from){
+  const n=S.players.length;
+  for(let k=1;k<=n;k++){
+    const i=(from+k)%n, p=S.players[i];
+    if(p&&!p.out&&!p.done)return i;
+  }
+  return -1;
+}
+function findPrev(from){
+  const n=S.players.length;
+  for(let k=1;k<=n;k++){
+    const i=((from-k)%n+n)%n, p=S.players[i];
+    if(p&&!p.out)return i;
+  }
+  return -1;
+}
+function doneCount(){return S.players.filter(p=>p.done).length;}
+function aliveCount(){return S.players.filter(p=>!p.out).length;}
 
 function topicState(){return "limoon/talktimer/v1/"+room+"/state";}
 function topicPresence(){return "limoon/talktimer/v1/"+room+"/presence";}
@@ -283,42 +425,119 @@ function fmt(ms){
   return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 }
 function speakerText(){
+  if(S.rot&&S.players.length)return playerLabel(S.cur);
   return S.speakerName? (S.speakerNo+" 號 · "+S.speakerName) : (S.speakerNo+" 號");
 }
+function nextText(){
+  if(!S.rot||S.finished)return "";
+  const nx=findNext(S.cur);
+  if(nx<0)return "最後一位";
+  return "下一位：<b>"+escapeHtml(playerLabel(nx))+"</b>　已發言 "+doneCount()+"/"+aliveCount();
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function currentRemainMs(){
   if(S.running&&S.endsAt) return S.endsAt-(Date.now()+ (mode==="viewer"?clockOffset:0));
   return S.remainMs;
 }
+function chipHtml(i,clickable){
+  const p=S.players[i];
+  const cls="chip"+(i===S.cur&&!S.finished?" cur":"")+(p.out?" out":(p.done?" done":""));
+  const label=escapeHtml(p.name?((i+1)+" "+p.name):((i+1)+" 號"));
+  return clickable
+    ? '<button type="button" class="'+cls+'" data-idx="'+i+'" aria-label="標記 '+label+' 出局或恢復">'+label+"</button>"
+    : '<span class="'+cls+'">'+label+"</span>";
+}
+function renderRosters(){
+  const show=S.rot&&S.players.length>0;
+  if(mode!=="viewer"){
+    const html=show?S.players.map((_,i)=>chipHtml(i,true)).join(""):"";
+    if(html!==rosterCache){rosterCache=html;$("roster").innerHTML=html;}
+  }
+  const vShow=show&&mode==="viewer";
+  $("viewerRoster").classList.toggle("hidden",!vShow);
+  if(vShow){
+    const html=S.players.map((_,i)=>chipHtml(i,false)).join("");
+    if(html!==viewerRosterCache){viewerRosterCache=html;$("viewerRoster").innerHTML=html;}
+  }
+}
 function render(){
   const remain=currentRemainMs();
-  const clock=$("clock");
-  clock.textContent=fmt(remain);
   const pct=S.total>0?Math.max(0,Math.min(100,remain/(S.total*1000)*100)):0;
-  const fill=$("barFill");fill.style.width=pct+"%";
   let cls="";
   if(remain<=0)cls="done";else if(remain<=10000)cls="danger";else if(remain<=30000)cls="warn";
+
+  const clock=$("clock");
+  clock.textContent=fmt(remain);
   clock.className="clock "+cls;
+  const fill=$("barFill");fill.style.width=pct+"%";
   fill.className=(cls==="done"?"danger":cls);
-  $("speakerLabel").textContent=speakerText()+" 發言";
-  $("stateText").textContent =
-    remain<=0 ? "⏰ 時間到！" :
+
+  const spk=S.finished?"🎉 全部發言完成":speakerText()+" 發言";
+  $("speakerLabel").textContent=spk;
+  const nx=nextText();
+  $("nextLabel").innerHTML=nx;
+  $("nextLabel").classList.toggle("hidden",!nx);
+  const state =
+    S.finished ? "本輪結束" :
+    remain<=0 ? (S.rot&&mode!=="viewer"?"⏰ 時間到，換下一位…":"⏰ 時間到！") :
     S.running ? "計時中…" :
     (S.remainMs>=S.total*1000 ? "準備開始" : "已暫停");
+  $("stateText").textContent=state;
+  renderRosters();
+
+  // 全螢幕大字同步更新
+  if(!$("fsOverlay").classList.contains("hidden")){
+    $("fsSpeaker").textContent=spk;
+    $("fsNext").innerHTML=nx;
+    const fc=$("fsClock");fc.textContent=fmt(remain);fc.className="fs-clock "+cls;
+    const ff=$("fsBarFill");ff.style.width=pct+"%";ff.className=(cls==="done"?"danger":cls);
+    $("fsState").textContent=state;
+    $("fsStartPause").textContent=startPauseLabel(remain);
+    $("fsNextBtn").classList.toggle("hidden",!S.rot||S.finished);
+  }
+
   if(mode!=="viewer"){
+    $("btnModeRot").classList.toggle("sel",S.rot);
+    $("btnModeSingle").classList.toggle("sel",!S.rot);
+    $("rotCard").classList.toggle("hidden",!S.rot);
+    $("singleCard").classList.toggle("hidden",S.rot);
+    $("btnPrev").classList.toggle("hidden",!S.rot);
+    $("durLabel").textContent=S.rot?"每位發言時間（秒）":"發言時間（秒）";
     $("spkVal").textContent=S.speakerNo+" 號";
+    $("cntVal").textContent=playerCount+" 人";
+    $("startVal").textContent="第 "+startAt+" 位";
     $("durVal").textContent=S.duration+" 秒";
     document.querySelectorAll("#presets button").forEach(b=>
       b.classList.toggle("sel",+b.dataset.sec===S.duration));
-    $("btnStartPause").textContent=S.running?"⏸ 暫停":(remain<=0?"▶ 重新開始":"▶ 開始");
+    $("btnStartPause").textContent=startPauseLabel(remain);
   }
-  // 結束提示（每個結束時間點只響一次）
+  // 結束提示（每個結束時間點只響一次）；輪流模式主持/單機自動換下一位
   const key=S.endsAt||("paused-"+S.remainMs);
-  if(remain<=0&&S.running&&alertedFor!==key){alertedFor=key;alertEnd();}
+  if(remain<=0&&S.running&&!S.finished&&alertedFor!==key){
+    alertedFor=key;
+    if(S.rot&&mode!=="viewer"){
+      const nxIdx=findNext(S.cur);
+      if(nxIdx>=0)alertAdvance();else alertEnd();
+      const endsKey=S.endsAt;
+      setTimeout(()=>{
+        if(mode==="viewer"||!S.rot||S.finished)return;
+        if(!S.running||S.endsAt!==endsKey||currentRemainMs()>0)return; // 期間被暫停/加秒就取消
+        advance(true);
+      },1200);
+    }else{
+      alertEnd();
+    }
+  }
+}
+function startPauseLabel(remain){
+  if(S.finished)return "▶ 再來一輪";
+  return S.running?"⏸ 暫停":(remain<=0?"▶ 重新開始":"▶ 開始");
 }
 function beep(freq,dur,delay){
   if(!soundOn)return;
   try{
     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
     const o=audioCtx.createOscillator(),g=audioCtx.createGain();
     o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);
     const t=audioCtx.currentTime+delay;
@@ -330,16 +549,25 @@ function alertEnd(){
   beep(880,.25,0);beep(880,.25,.35);beep(1174,.45,.7);
   if(vibrateOn&&navigator.vibrate)navigator.vibrate([300,120,300,120,500]);
 }
+function alertAdvance(){
+  beep(880,.22,0);beep(1174,.35,.3);
+  if(vibrateOn&&navigator.vibrate)navigator.vibrate([250,100,250]);
+}
 setInterval(render,100);
 
 async function keepAwake(){
-  try{if("wakeLock" in navigator)wakeLock=await navigator.wakeLock.request("screen");}catch(e){}
+  try{if("wakeLock" in navigator&&!wakeLock){
+    wakeLock=await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release",()=>{wakeLock=null;});
+  }}catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mode)keepAwake();});
 
 /* ---- 主持人簽章：狀態訊息以 ECDSA 簽署。代碼只有 6 碼好分享，
    觀看端改採先到先鎖定：第一則簽章正確的訊息鎖定主持人公鑰，
-   之後只接受同一把公鑰的訊息，別人中途亂發會被忽略 ---- */
+   之後只接受同一把公鑰的訊息，別人中途亂發會被忽略。
+   sig 簽舊欄位（舊版觀看端也能驗證、照常顯示目前發言者與倒數），
+   sig2 另外簽輪流欄位，新版觀看端兩者都驗。 ---- */
 function b64encode(buf){let s="";new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b));return btoa(s);}
 function b64decode(str){const s=atob(str);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
 async function fingerprintOf(pubB64){
@@ -351,32 +579,48 @@ function canonicalState(m){
     speakerName:m.speakerName,duration:m.duration,total:m.total,running:m.running,
     endsAt:m.endsAt,remainMs:m.remainMs});
 }
+function canonicalState2(m){
+  return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,rot:m.rot,cur:m.cur,
+    finished:m.finished,players:m.players});
+}
 async function verifyState(m){
-  if(!m.pub||!m.sig)return false;
-  if(lockedPub&&m.pub!==lockedPub)return false; // 已鎖定主持人公鑰，其他人的訊息忽略
+  if(!m.pub||!m.sig)return null;
+  if(lockedPub&&m.pub!==lockedPub)return null; // 已鎖定主持人公鑰，其他人的訊息忽略
   try{
     // 從邀請訊息加入時帶有指紋，必須吻合才接受（防搶先偽造）
-    if(expectedFingerprint&&await fingerprintOf(m.pub)!==expectedFingerprint)return false;
+    if(expectedFingerprint&&await fingerprintOf(m.pub)!==expectedFingerprint)return null;
     const key=await crypto.subtle.importKey("raw",b64decode(m.pub),
       {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
-    return await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
+    const ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
       b64decode(m.sig),new TextEncoder().encode(canonicalState(m)));
-  }catch(e){return false;}
+    if(!ok)return null;
+    let rotOk=false;
+    if(m.sig2&&Array.isArray(m.players)){
+      rotOk=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
+        b64decode(m.sig2),new TextEncoder().encode(canonicalState2(m)));
+    }
+    return {rotOk};
+  }catch(e){return null;}
 }
 
 /* ---- 同步：主持發布 / 觀看訂閱 ---- */
 async function publishState(){
   if(mode!=="host"||!mqtt||!hostKeyPair)return;
+  syncSpeakerFromCur();
   const m={
     v:1,hostId,sentAt:Date.now(),
     speakerNo:S.speakerNo,speakerName:S.speakerName,
     duration:S.duration,total:S.total,
-    running:S.running,endsAt:S.endsAt,remainMs:Math.round(currentRemainMs())
+    running:S.running,endsAt:S.endsAt,remainMs:Math.round(currentRemainMs()),
+    rot:S.rot,cur:S.cur,finished:S.finished,
+    players:S.players.map(p=>({name:p.name,out:!!p.out,done:!!p.done}))
   };
   try{
     m.pub=hostPubB64;
     m.sig=b64encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
       hostKeyPair.privateKey,new TextEncoder().encode(canonicalState(m))));
+    m.sig2=b64encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+      hostKeyPair.privateKey,new TextEncoder().encode(canonicalState2(m))));
   }catch(e){return;}
   if(mode==="host"&&mqtt)mqtt.publish(topicState(),JSON.stringify(m),true);
 }
@@ -387,7 +631,8 @@ function applyRemote(payload){
 async function applyRemoteVerified(payload){
   let m;try{m=JSON.parse(payload);}catch(e){return;}
   if(!m||m.v!==1)return;
-  if(!(await verifyState(m)))return; // 簽章不正確（偽造）直接忽略
+  const verdict=await verifyState(m);
+  if(!verdict)return; // 簽章不正確（偽造）直接忽略
   if(lockedHostId&&m.hostId!==lockedHostId)return; // 鎖定第一位主持人，忽略其他人亂發
   if(m.sentAt&&m.sentAt<=lastStateSentAt)return; // 多台 broker 重複送達 / 亂序時只收最新
   lastStateSentAt=m.sentAt||lastStateSentAt;
@@ -398,6 +643,14 @@ async function applyRemoteVerified(payload){
   S.speakerNo=m.speakerNo;S.speakerName=m.speakerName||"";
   S.duration=m.duration;S.total=m.total;
   S.running=m.running;S.endsAt=m.endsAt;S.remainMs=m.remainMs;
+  if(verdict.rotOk){
+    S.rot=!!m.rot;S.finished=!!m.finished;
+    S.players=m.players.slice(0,40).map(p=>({
+      name:String(p&&p.name||"").slice(0,20),out:!!(p&&p.out),done:!!(p&&p.done)}));
+    S.cur=Math.max(0,Math.min(S.players.length-1,m.cur|0));
+  }else{
+    S.rot=false;S.finished=false;S.players=[];S.cur=0; // 舊版主持人：單人顯示
+  }
   render();
 }
 function setConn(on,text){
@@ -451,6 +704,7 @@ function enterStage(){
   keepAwake();render();
 }
 function leave(){
+  exitFullscreen();
   if(mqtt)mqtt.close();mqtt=null;
   clearInterval(presenceTimer);clearInterval(heartbeatTimer);
   mode=null;room=null;lockedHostId=null;clockOffset=0;viewers.clear();
@@ -460,13 +714,127 @@ function leave(){
   $("stage").classList.add("hidden");$("home").classList.remove("hidden");
 }
 
+/* ---- 輪流計時 ---- */
+function resetTimerForCurrent(autoStart){
+  S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
+  if(autoStart){S.endsAt=Date.now()+S.remainMs;S.running=true;}
+  else{S.endsAt=null;S.running=false;}
+}
+/* 換下一位：目前這位標記已發言；沒有下一位就整輪完成 */
+function advance(autoStart){
+  if(!S.rot)return;
+  const curP=S.players[S.cur];
+  if(curP&&!curP.out)curP.done=true;
+  const nx=findNext(S.cur);
+  if(nx<0){
+    S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;
+  }else{
+    S.cur=nx;S.finished=false;
+    resetTimerForCurrent(autoStart);
+  }
+  syncSpeakerFromCur();hostChanged();
+}
+function restartRound(autoStart){
+  S.players.forEach(p=>{p.done=false;});
+  S.finished=false;
+  let idx=Math.max(0,Math.min(S.players.length-1,startAt-1));
+  if(S.players[idx]&&S.players[idx].out){
+    const nx=findNext(idx-1<0?S.players.length-1:idx-1);
+    // findNext 從 idx-1 往後找，等於從 idx 開始找
+    idx=nx>=0?nx:idx;
+  }
+  S.cur=idx;
+  if(aliveCount()===0){S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;}
+  else resetTimerForCurrent(autoStart);
+  syncSpeakerFromCur();hostChanged();
+}
+function rebuildPlayers(){
+  if(listSource){
+    const names=$("nameList").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,30);
+    if(names.length<2)return false;
+    S.players=names.map(name=>({name:name.slice(0,12),out:false,done:false}));
+    playerCount=S.players.length;
+  }else{
+    S.players=makePlayers(playerCount);
+  }
+  startAt=Math.max(1,Math.min(S.players.length,startAt));
+  return true;
+}
+
 /* ---- 主持控制 ---- */
 function hostChanged(){render();publishState();}
 function setDuration(sec){
   S.duration=Math.max(60,Math.min(150,sec));
-  if(!S.running){S.total=S.duration;S.remainMs=S.duration*1000;S.endsAt=null;}
+  if(!S.running&&!S.finished){S.total=S.duration;S.remainMs=S.duration*1000;S.endsAt=null;}
   hostChanged();
 }
+$("btnModeRot").onclick=()=>{
+  if(S.rot)return;
+  S.rot=true;S.finished=false;
+  if(!S.players.length)rebuildPlayers();
+  restartRound(false);
+};
+$("btnModeSingle").onclick=()=>{
+  if(!S.rot)return;
+  S.rot=false;S.finished=false;
+  S.speakerName=$("spkName").value.trim();
+  S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
+  hostChanged();
+};
+$("btnSrcCount").onclick=()=>{
+  listSource=false;
+  $("btnSrcCount").classList.add("sel");$("btnSrcList").classList.remove("sel");
+  $("srcCountBox").classList.remove("hidden");$("srcListBox").classList.add("hidden");
+  rebuildPlayers();restartRound(false);
+};
+$("btnSrcList").onclick=()=>{
+  listSource=true;
+  $("btnSrcList").classList.add("sel");$("btnSrcCount").classList.remove("sel");
+  $("srcListBox").classList.remove("hidden");$("srcCountBox").classList.add("hidden");
+  $("nameList").focus();
+};
+$("btnApplyList").onclick=()=>{
+  if(rebuildPlayers())restartRound(false);
+  else{$("nameList").focus();$("nameList").style.borderColor="var(--danger)";
+    setTimeout(()=>$("nameList").style.borderColor="",2000);}
+};
+$("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);rebuildPlayers();restartRound(false);};
+$("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);rebuildPlayers();restartRound(false);};
+$("startMinus").onclick=()=>{startAt=Math.max(1,startAt-1);if(!S.running&&doneCount()===0)restartRound(false);else render();};
+$("startPlus").onclick=()=>{startAt=Math.min(S.players.length,startAt+1);if(!S.running&&doneCount()===0)restartRound(false);else render();};
+$("btnRandomStart").onclick=()=>{
+  const alive=S.players.map((p,i)=>p.out?-1:i).filter(i=>i>=0);
+  if(!alive.length)return;
+  startAt=alive[Math.floor(Math.random()*alive.length)]+1;
+  restartRound(false);
+};
+$("roster").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-idx]");if(!b)return;
+  const i=+b.dataset.idx,p=S.players[i];if(!p)return;
+  const wasRunning=S.running;
+  p.out=!p.out;
+  if(p.out&&i===S.cur&&!S.finished){
+    const nx=findNext(S.cur);
+    if(nx<0){S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;}
+    else{S.cur=nx;resetTimerForCurrent(wasRunning);}
+  }else if(!p.out&&S.finished&&aliveCount()>0&&doneCount()<aliveCount()){
+    // 恢復一位後整輪還沒結束：跳到還沒發言的人
+    const nx=findNext(S.cur);
+    if(nx>=0){S.cur=nx;S.finished=false;resetTimerForCurrent(false);}
+  }
+  syncSpeakerFromCur();hostChanged();
+});
+$("btnOutNext").onclick=()=>{
+  const p=S.players[S.cur];if(!p||S.finished)return;
+  const wasRunning=S.running;
+  p.out=true;
+  const nx=findNext(S.cur);
+  if(nx<0){S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;}
+  else{S.cur=nx;resetTimerForCurrent(wasRunning);}
+  syncSpeakerFromCur();hostChanged();
+};
+$("btnRestartRound").onclick=()=>restartRound(false);
+
 $("presets").addEventListener("click",e=>{
   const b=e.target.closest("button[data-sec]");if(b)setDuration(+b.dataset.sec);
 });
@@ -474,16 +842,20 @@ $("durMinus").onclick=()=>setDuration(S.duration-5);
 $("durPlus").onclick=()=>setDuration(S.duration+5);
 $("spkMinus").onclick=()=>{S.speakerNo=Math.max(1,S.speakerNo-1);hostChanged();};
 $("spkPlus").onclick=()=>{S.speakerNo=Math.min(99,S.speakerNo+1);hostChanged();};
-$("spkName").addEventListener("input",e=>{S.speakerName=e.target.value.trim();hostChanged();});
-$("btnStartPause").onclick=()=>{
+$("spkName").addEventListener("input",e=>{if(!S.rot){S.speakerName=e.target.value.trim();hostChanged();}});
+function toggleStartPause(){
+  if(S.finished){restartRound(true);return;}
   if(S.running){S.remainMs=Math.max(0,currentRemainMs());S.running=false;S.endsAt=null;}
   else{
     if(currentRemainMs()<=0){S.total=S.duration;S.remainMs=S.duration*1000;}
     S.endsAt=Date.now()+S.remainMs;S.running=true;alertedFor=null;
   }
   hostChanged();
-};
+}
+$("btnStartPause").onclick=toggleStartPause;
+$("fsStartPause").onclick=toggleStartPause;
 function addSeconds(sec){
+  if(S.finished)return;
   S.total+=sec;
   if(S.running)S.endsAt+=sec*1000;else S.remainMs+=sec*1000;
   if(currentRemainMs()>0)alertedFor=null;
@@ -491,18 +863,63 @@ function addSeconds(sec){
 }
 $("btnAdd30").onclick=()=>addSeconds(30);
 $("btnAdd60").onclick=()=>addSeconds(60);
+$("fsAdd30").onclick=()=>addSeconds(30);
 $("btnReset").onclick=()=>{
+  if(S.finished){restartRound(false);return;}
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
 };
 $("btnNext").onclick=()=>{
+  if(S.rot){advance(S.running);return;}
   S.speakerNo=Math.min(99,S.speakerNo+1);
   S.speakerName="";$("spkName").value="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
 };
+$("fsNextBtn").onclick=()=>{if(S.rot)advance(S.running);};
+$("btnPrev").onclick=()=>{
+  if(!S.rot)return;
+  const wasRunning=S.running;
+  const pv=findPrev(S.cur);
+  if(pv<0)return;
+  S.cur=pv;S.players[pv].done=false;S.finished=false;
+  resetTimerForCurrent(wasRunning);
+  syncSpeakerFromCur();hostChanged();
+};
+
+/* ---- 全螢幕大字 ---- */
+let fsOpen=false;
+async function enterFullscreen(){
+  fsOpen=true;
+  $("fsOverlay").classList.remove("hidden");
+  $("fsControls").classList.toggle("hidden",mode==="viewer");
+  keepAwake();render();
+  try{
+    const el=$("fsOverlay");
+    if(el.requestFullscreen)await el.requestFullscreen();
+    else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
+  }catch(e){/* 不支援全螢幕 API（如 iPhone Safari）就用滿版覆蓋畫面 */}
+}
+function exitFullscreen(){
+  if(!fsOpen)return;
+  fsOpen=false;
+  $("fsOverlay").classList.add("hidden");
+  try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
+}
+$("btnFullscreen").onclick=enterFullscreen;
+$("btnFullscreen2").onclick=enterFullscreen;
+$("fsExit").onclick=exitFullscreen;
+document.addEventListener("fullscreenchange",()=>{
+  if(!document.fullscreenElement&&fsOpen)exitFullscreen(); // 按 Esc / 系統手勢離開時一起關覆蓋層
+});
 
 /* ---- 入口 ---- */
+function resetForHost(){
+  S.finished=false;S.running=false;S.endsAt=null;
+  S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
+  if(S.rot){if(!S.players.length)rebuildPlayers();S.players.forEach(p=>{p.done=false;});
+    S.cur=Math.max(0,Math.min(S.players.length-1,startAt-1));syncSpeakerFromCur();}
+}
 $("btnCreate").onclick=async()=>{
   mode="host";hostId=Math.random().toString(36).slice(2,12);viewers.clear();lastPresenceReplyAt=0;
   try{
@@ -511,8 +928,7 @@ $("btnCreate").onclick=async()=>{
   }catch(e){hostKeyPair=null;hostPubB64=null;}
   hostFingerprint=hostPubB64?await fingerprintOf(hostPubB64):null;
   room=Array.from({length:6},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join("");
-  S.speakerNo=1;S.speakerName="";$("spkName").value="";
-  S.duration=90;S.total=90;S.running=false;S.endsAt=null;S.remainMs=90000;
+  resetForHost();
   enterStage();startMqtt();
   if(!hostKeyPair)setConn(false,"此瀏覽器不支援安全簽章，無法同步，請換瀏覽器");
   heartbeatTimer=setInterval(publishState,5000); // 心跳：校正觀看端時鐘、保持 retained 最新
@@ -528,13 +944,13 @@ $("btnJoin").onclick=()=>{
   if(code.length!==6){const el=$("joinCode");el.focus();el.style.borderColor="var(--danger)";el.value="";el.placeholder="請輸入 6 碼代碼";setTimeout(()=>{el.style.borderColor="";el.placeholder="ABC123";},2000);return;}
   mode="viewer";room=code;lockedHostId=null;lockedPub=null;clockOffset=0;lastStateSentAt=0;
   S.running=false;S.endsAt=null;S.remainMs=S.duration*1000;
+  S.rot=false;S.finished=false;S.players=[];S.cur=0;
   enterStage();setConn(false,"連線中…");startMqtt();
   presenceTimer=setInterval(sendPresence,3000);
 };
 $("btnSolo").onclick=()=>{
   mode="solo";room=null;
-  S.speakerNo=1;S.speakerName="";$("spkName").value="";
-  S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;
+  resetForHost();
   enterStage();
 };
 $("btnLeave").onclick=leave;
