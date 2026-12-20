@@ -82,6 +82,9 @@
   .switch{width:52px;height:30px;border-radius:99px;background:var(--card2);position:relative;flex:none;padding:0}
   .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
   .switch.on{background:var(--accent)} .switch.on::after{left:25px}
+  .soundgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .soundgrid button{padding:11px 4px;font-size:15px}
+  .soundsep{height:1px;background:var(--border);margin:12px 0}
 
   /* 全螢幕大字 */
   #fsOverlay{position:fixed;inset:0;z-index:50;background:#070b16;color:var(--text);
@@ -252,8 +255,30 @@
     </div>
 
     <div class="card">
-      <div class="toggle"><span>結束時響鈴</span><button class="switch on" id="swSound" aria-label="響鈴開關"></button></div>
-      <div class="toggle"><span>結束時震動</span><button class="switch on" id="swVibrate" aria-label="震動開關"></button></div>
+      <p class="label">🔔 聲音設定（這台手機自己的設定，點選會試聽）</p>
+      <div class="toggle"><span>聲音開關</span><button class="switch on" id="swSound" aria-label="聲音開關"></button></div>
+      <div class="toggle"><span>震動</span><button class="switch on" id="swVibrate" aria-label="震動開關"></button></div>
+      <div class="soundsep"></div>
+      <p class="label">最後 30 秒提示音</p>
+      <div class="soundgrid" id="promptSounds">
+        <button data-sound="soft">🎵 柔和</button>
+        <button data-sound="beep">📢 嗶聲</button>
+        <button data-sound="bell">🔔 鈴聲</button>
+        <button data-sound="chime">🛎 鐘聲</button>
+        <button data-sound="electronic">🎮 電子音</button>
+        <button data-sound="none">🔇 無聲</button>
+      </div>
+      <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。</p>
+      <div class="soundsep"></div>
+      <p class="label">時間到聲音</p>
+      <div class="soundgrid" id="endSounds">
+        <button data-sound="soft">🎵 柔和</button>
+        <button data-sound="beep">📢 嗶聲</button>
+        <button data-sound="bell">🔔 鈴聲</button>
+        <button data-sound="chime">🛎 鐘聲</button>
+        <button data-sound="electronic">🎮 電子音</button>
+        <button data-sound="none">🔇 無聲</button>
+      </div>
     </div>
     <button class="big" id="btnLeave">離開</button>
     <p class="foot" id="stageFoot"></p>
@@ -400,6 +425,15 @@ const S={ // 計時狀態（主持端為權威來源；觀看端由訊息更新�
 let playerCount=12, startAt=1, listSource=false; // 主持端輪流設定（不需同步的部份）
 let dirManual=false; // 主持人手動切換過方向後以手動為準，直到重新選開頭號碼／名單才回到預設
 let soundOn=true, vibrateOn=true, alertedFor=null, audioCtx=null, wakeLock=null;
+const SOUND_IDS=["soft","beep","bell","chime","electronic","none"];
+function loadSoundChoice(key,fallback){
+  try{const v=localStorage.getItem(key);return SOUND_IDS.includes(v)?v:fallback;}
+  catch(e){return fallback;}
+}
+function saveSoundChoice(key,val){try{localStorage.setItem(key,val);}catch(e){}}
+let promptSound=loadSoundChoice("limoon-timer-prompt-sound","soft");
+let endSound=loadSoundChoice("limoon-timer-end-sound","beep");
+let warnedFor=null, prevRemainMs=null, prevEndsKey=null; // 最後 30 秒提示：只在自然跨過 30 秒時響一次
 let rosterCache="", viewerRosterCache="";
 
 function makePlayers(n){return Array.from({length:n},()=>({name:"",out:false,done:false,ext:0,extCount:0}));}
@@ -572,8 +606,16 @@ function render(){
       b.classList.toggle("sel",+b.dataset.sec===S.duration));
     $("btnStartPause").textContent=startPauseLabel(remain);
   }
-  // 結束提示（每個結束時間點只響一次）；輪流模式主持/單機自動換下一位
   const key=S.endsAt||("paused-"+S.remainMs);
+  // 最後 30 秒提示音：總時長大於 30 秒、計時中自然跨過 30 秒時響一次。
+  // 中途加入/恢復時已低於 30 秒不補響；加秒回到 30 秒以上後，下次跨過會再響。
+  if(S.running&&!S.finished&&S.total>30&&remain>0&&remain<=30000&&
+     prevRemainMs!==null&&prevRemainMs>30000&&prevEndsKey===key&&warnedFor!==key){
+    warnedFor=key;
+    playPrompt();
+  }
+  prevRemainMs=remain;prevEndsKey=key;
+  // 結束提示（每個結束時間點只響一次）；輪流模式主持/單機自動換下一位
   if(remain<=0&&S.running&&!S.finished&&alertedFor!==key){
     alertedFor=key;
     if(S.rot&&mode!=="viewer"){
@@ -594,25 +636,69 @@ function startPauseLabel(remain){
   if(S.finished)return "▶ 再來一輪";
   return S.running?"⏸ 暫停":(remain<=0?"▶ 重新開始":"▶ 開始");
 }
-function beep(freq,dur,delay){
-  if(!soundOn)return;
+/* ---- 內建音效（Web Audio 合成，不用外部檔案） ----
+   同一種音色有短版（最後 30 秒提示）與長版（時間到）；force=true 為點選試聽，
+   就算聲音開關關著也聽得到，方便挑選。 */
+function tone(freq,dur,delay,type,vol){
   try{
     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==="suspended")audioCtx.resume();
     const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-    o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);
-    const t=audioCtx.currentTime+delay;
-    g.gain.setValueAtTime(0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-    o.start(t);o.stop(t+dur);
+    o.type=type||"sine";o.frequency.value=freq;
+    o.connect(g);g.connect(audioCtx.destination);
+    const t=audioCtx.currentTime+(delay||0);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol||0.25,t+0.015);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.start(t);o.stop(t+dur+0.05);
   }catch(e){}
 }
+function beep(freq,dur,delay){if(soundOn)tone(freq,dur,delay,"sine",0.25);}
+/* 鈴/鐘：基頻加泛音，長衰減，聽起來像金屬敲擊 */
+function bellTone(freq,dur,delay,vol){
+  tone(freq,dur,delay,"sine",vol);
+  tone(freq*2.02,dur*0.7,delay,"sine",vol*0.45);
+  tone(freq*2.74,dur*0.45,delay,"sine",vol*0.25);
+  tone(freq*3.76,dur*0.3,delay,"sine",vol*0.12);
+}
+function playSound(id,kind,force){
+  if(!force&&!soundOn)return;
+  if(id==="none")return;
+  const end=kind==="end";
+  if(id==="soft"){ // 柔和：兩個上行正弦音，不刺耳
+    tone(659,.3,0,"sine",.18);tone(880,end?.55:.4,.18,"sine",.18);
+    if(end)tone(1046,.7,.42,"sine",.18);
+  }else if(id==="bell"){ // 鈴聲：高音金屬鈴
+    bellTone(1568,1.1,0,.22);
+    if(end){bellTone(1568,1.1,.38,.22);bellTone(2093,1.4,.76,.22);}
+  }else if(id==="chime"){ // 鐘聲：低沉鐘鳴
+    bellTone(523,1.8,0,.3);
+    if(end){bellTone(523,1.8,.55,.3);bellTone(392,2.2,1.1,.3);}
+  }else if(id==="electronic"){ // 電子音：方波琶音
+    const notes=end?[523,659,784,1046,1046]:[784,1046];
+    notes.forEach((f,i)=>tone(f,i===notes.length-1?.45:.18,i*.14,"square",.07));
+  }else{ // 嗶聲（預設）：原本的時間到嗶聲
+    if(end){tone(880,.25,0,"sine",.25);tone(880,.25,.35,"sine",.25);tone(1174,.45,.7,"sine",.25);}
+    else{tone(880,.18,0,"sine",.25);tone(880,.18,.28,"sine",.25);}
+  }
+}
+function playPrompt(){
+  playSound(promptSound,"prompt");
+  if(vibrateOn&&navigator.vibrate)navigator.vibrate(90); // 短震一下，和時間到的長震區分
+}
 function alertEnd(){
-  beep(880,.25,0);beep(880,.25,.35);beep(1174,.45,.7);
+  playSound(endSound,"end");
   if(vibrateOn&&navigator.vibrate)navigator.vibrate([300,120,300,120,500]);
 }
 function alertAdvance(){
-  beep(880,.22,0);beep(1174,.35,.3);
+  playSound(endSound,"end");
   if(vibrateOn&&navigator.vibrate)navigator.vibrate([250,100,250]);
+}
+function renderSoundSettings(){
+  document.querySelectorAll("#promptSounds button").forEach(b=>
+    b.classList.toggle("sel",b.dataset.sound===promptSound));
+  document.querySelectorAll("#endSounds button").forEach(b=>
+    b.classList.toggle("sel",b.dataset.sound===endSound));
 }
 setInterval(render,100);
 
@@ -1083,6 +1169,21 @@ $("btnCopyCode").onclick=e=>copyText(room,e.currentTarget);
 })();
 $("swSound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",soundOn);if(soundOn)beep(880,.15,0);};
 $("swVibrate").onclick=e=>{vibrateOn=!vibrateOn;e.currentTarget.classList.toggle("on",vibrateOn);if(vibrateOn&&navigator.vibrate)navigator.vibrate(80);};
+$("promptSounds").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-sound]");if(!b)return;
+  promptSound=b.dataset.sound;
+  saveSoundChoice("limoon-timer-prompt-sound",promptSound);
+  renderSoundSettings();
+  playSound(promptSound,"prompt",true); // 試聽
+});
+$("endSounds").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-sound]");if(!b)return;
+  endSound=b.dataset.sound;
+  saveSoundChoice("limoon-timer-end-sound",endSound);
+  renderSoundSettings();
+  playSound(endSound,"end",true); // 試聽
+});
+renderSoundSettings();
 render();
 </script>
 </body>
