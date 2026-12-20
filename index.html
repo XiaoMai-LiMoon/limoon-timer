@@ -825,8 +825,25 @@ function rebuildPlayers(){
 /* ---- 主持控制 ---- */
 function hostChanged(){render();publishState();}
 function setDuration(sec){
-  S.duration=Math.max(5,Math.min(150,sec)); // 不設 60 秒下限，最低 5 秒
-  if(!S.running&&!S.finished){S.total=S.duration;S.remainMs=S.duration*1000;S.endsAt=null;}
+  // 自由微調：最低 5 秒、最高 150 秒，沒有 60 秒下限（60 按 −5 就是 55，再按就是 50）
+  const next=Math.max(5,Math.min(150,Math.round(sec)||5));
+  const delta=next-S.duration;
+  S.duration=next;
+  // 立刻反映在倒數畫面上，不會出現設定改了但時鐘不動、看起來按不下去的情況
+  // （單人與輪流共用此邏輯）
+  const remain=currentRemainMs();
+  if(S.finished){
+    S.total=next; // 本輪已結束：新秒數套用到下一輪
+  }else if(remain<=0||(!S.running&&remain>=S.total*1000)){
+    // 還沒開始（滿格）或時間已到：直接變成新秒數，例如 60 → 按 −5 → 畫面 0:55
+    S.total=next;S.remainMs=next*1000;S.endsAt=null;S.running=false;alertedFor=null;
+  }else{
+    // 計時中／暫停中途：剩餘時間同步增減同樣秒數，不重置這位發言者的進度
+    S.total=Math.max(1,S.total+delta);
+    const newRemain=Math.max(1000,remain+delta*1000);
+    if(S.running)S.endsAt=Date.now()+newRemain;else S.remainMs=newRemain;
+    alertedFor=null;
+  }
   hostChanged();
 }
 $("btnModeRot").onclick=()=>{
