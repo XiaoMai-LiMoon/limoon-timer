@@ -21,6 +21,9 @@
     background:var(--card2);font-size:16px;padding:14px 10px;transition:transform .05s}
   button:active{transform:scale(.97)}
   button.primary{background:var(--accent);color:#fff;font-weight:700}
+  button.danger{background:var(--danger);color:#fff;font-weight:700}
+  .confirmbox{margin-top:10px;background:var(--bg);border:1px solid var(--danger);border-radius:12px;padding:12px}
+  .confirmbox p{margin:0 0 10px;font-size:14px;line-height:1.6;text-align:center}
   button.big{width:100%;font-size:19px;padding:18px}
   button.sel{background:var(--accent);color:#fff;font-weight:700}
   button:disabled{opacity:.45}
@@ -196,11 +199,20 @@
         </div>
         <p class="hint">預設看開頭號碼：1～9 號順序（號碼往上），10 號以上逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
         <div class="roster" id="roster"></div>
-        <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是有延長過（整輪重來時清除）。</p>
+        <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是整場遊戲累計延長的秒數（下一輪保留繼續累加，按「新遊戲」才清除）。</p>
         <div style="height:10px"></div>
         <div class="grid2">
           <button id="btnOutNext">目前出局，換下一位</button>
           <button id="btnRestartRound">↺ 整輪重來</button>
+        </div>
+        <div style="height:10px"></div>
+        <button class="big" id="btnNewGame">🆕 新遊戲（清除加時標記）</button>
+        <div class="confirmbox hidden" id="newGameConfirm">
+          <p>確定開始新遊戲？<br>全部加時標記、出局與已發言都會清除，回到開頭重新開始。</p>
+          <div class="grid2">
+            <button class="danger" id="btnNewGameYes">確定清除</button>
+            <button id="btnNewGameCancel">取消</button>
+          </div>
         </div>
       </div>
 
@@ -469,7 +481,8 @@ function findFirst(from){
 }
 function doneCount(){return S.players.filter(p=>p.done).length;}
 function aliveCount(){return S.players.filter(p=>!p.out).length;}
-/* 延長標記：按 +30/+60 秒時記在目前發言者身上（累計秒數與次數），保留到本輪結束，整輪重來清除 */
+/* 延長標記：按 +30/+60 秒時記在目前發言者身上（累計秒數與次數），
+   整場遊戲保留、跨輪繼續累加；只有按「新遊戲」確認清除，或離開後重建房間才清除 */
 function currentExtPlayer(){
   const i=S.rot?S.cur:S.speakerNo-1;
   const p=S.players[i];
@@ -478,7 +491,7 @@ function currentExtPlayer(){
 function clearExtMarks(){S.players.forEach(p=>{p.ext=0;p.extCount=0;});}
 function extendedSummary(){
   const list=S.players.map((p,i)=>p.ext>0?playerLabel(i)+"（+"+p.ext+" 秒）":null).filter(Boolean);
-  return list.length?"有延長："+list.join("、"):"";
+  return list.length?"本場累計延長："+list.join("、"):"";
 }
 
 function topicState(){return "limoon/talktimer/v1/"+room+"/state";}
@@ -547,7 +560,7 @@ function render(){
   $("dirLabel").classList.toggle("hidden",!showDir);
   if(showDir)$("dirLabel").firstElementChild.textContent=dirText();
   const extP=(S.finished||!S.rot)?null:currentExtPlayer(); // 單人模式不顯示延長標記框
-  const extText=extP?"⏱ 已延長 +"+extP.ext+" 秒"+(extP.extCount>1?"（"+extP.extCount+" 次）":""):"";
+  const extText=extP?"⏱ 本場已延長 +"+extP.ext+" 秒"+(extP.extCount>1?"（"+extP.extCount+" 次）":""):"";
   $("extLabel").classList.toggle("hidden",!extP);
   if(extP)$("extLabel").firstElementChild.textContent=extText;
   const nx=nextText();
@@ -843,6 +856,7 @@ function enterStage(){
 }
 function leave(){
   exitFullscreen();
+  $("newGameConfirm").classList.add("hidden");
   if(mqtt)mqtt.close();mqtt=null;
   clearInterval(presenceTimer);clearInterval(heartbeatTimer);
   mode=null;room=null;lockedHostId=null;clockOffset=0;viewers.clear();
@@ -874,7 +888,7 @@ function advance(autoStart){
 }
 function restartRound(autoStart){
   S.players.forEach(p=>{p.done=false;});
-  clearExtMarks(); // 整輪重來：延長標記清除
+  /* 整輪重來／下一輪不清除延長標記：整場遊戲保留、繼續累加，按「新遊戲」才清除 */
   S.finished=false;
   if(!dirManual)S.dir=dirForStart(startAt); // 預設：開頭 1～9 號順序、10 號以上逆序；手動切換過就保留手動方向
   const startIdx=Math.max(0,Math.min(S.players.length-1,startAt-1));
@@ -885,7 +899,9 @@ function restartRound(autoStart){
   syncSpeakerFromCur();hostChanged();
 }
 function rebuildPlayers(){
+  const old=S.players; // 調整人數不清除加時標記：同號碼的累計秒數與次數保留
   S.players=makePlayers(playerCount);
+  S.players.forEach((p,i)=>{if(old[i]){p.ext=old[i].ext||0;p.extCount=old[i].extCount||0;}});
   startAt=Math.max(1,Math.min(S.players.length,startAt));
   return true;
 }
@@ -964,6 +980,15 @@ $("btnOutNext").onclick=()=>{
   syncSpeakerFromCur();hostChanged();
 };
 $("btnRestartRound").onclick=()=>restartRound(false);
+/* 新遊戲：唯一在遊戲中清除加時標記的入口，先跳頁面內確認，避免誤觸 */
+$("btnNewGame").onclick=()=>{$("newGameConfirm").classList.remove("hidden");};
+$("btnNewGameCancel").onclick=()=>{$("newGameConfirm").classList.add("hidden");};
+$("btnNewGameYes").onclick=()=>{
+  $("newGameConfirm").classList.add("hidden");
+  clearExtMarks();
+  S.players.forEach(p=>{p.out=false;});
+  restartRound(false); // 回到開頭、已發言清除，並同步給觀看端
+};
 /* 手動切換發言方向：目前發言者不變，下一位／自動換人／上一位即刻照新方向，並同步給觀看端 */
 function setDir(d){
   S.dir=d<0?-1:1;dirManual=true;
@@ -993,8 +1018,9 @@ $("btnStartPause").onclick=toggleStartPause;
 $("fsStartPause").onclick=toggleStartPause;
 function addSeconds(sec){
   if(S.finished)return;
-  /* 標記目前發言者有延長過（累計秒數與次數），號碼列/觀看/全螢幕都看得到，本輪結束前保留 */
-  const idx=S.rot?S.cur:S.speakerNo-1;
+  /* 標記目前發言者有延長過（累計秒數與次數），號碼列/觀看/全螢幕都看得到，
+     整場遊戲保留、跨輪繼續累加。單人模式沒有號碼，不記在任何玩家身上 */
+  const idx=S.rot?S.cur:-1;
   if(idx>=0&&idx<40){
     while(S.players.length<=idx)S.players.push({name:"",out:false,done:false,ext:0,extCount:0});
     const p=S.players[idx];
@@ -1015,7 +1041,7 @@ $("btnReset").onclick=()=>{
 };
 $("btnNext").onclick=()=>{
   if(S.rot){advance(S.running);return;}
-  clearExtMarks(); // 單人模式換下一位：上一位的延長標記不帶到下一位，也不顯示幾號
+  /* 單人模式換下一位不清除加時標記（整場保留，按「新遊戲」才清除），也不顯示幾號 */
   S.speakerName="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
