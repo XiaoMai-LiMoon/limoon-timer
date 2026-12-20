@@ -212,12 +212,7 @@
         </div>
       </div>
 
-      <!-- 單人設定：不顯示幾號，只留可選填的名字 -->
-      <div class="card hidden" id="singleCard">
-        <p class="label">發言者名字（可不填）</p>
-        <input id="spkName" maxlength="12" placeholder="名字（可不填，例如：小明）">
-      </div>
-
+      <!-- 單人模式：不顯示幾號、沒有名字輸入框，只留倒數、時間設定與控制按鈕 -->
       <div class="card">
         <p class="label" id="durLabel">每位發言時間（秒）</p>
         <div class="grid4" id="presets">
@@ -471,7 +466,7 @@ function fmt(ms){
 }
 function speakerText(){
   if(S.rot&&S.players.length)return playerLabel(S.cur);
-  return S.speakerName||""; // 單人模式不顯示幾號，有填名字才顯示名字
+  return ""; // 單人模式不顯示幾號、也不顯示名字
 }
 function nextText(){
   if(!S.rot||S.finished)return "";
@@ -528,7 +523,7 @@ function render(){
   const showDir=S.rot&&S.players.length>0&&!S.finished;
   $("dirLabel").classList.toggle("hidden",!showDir);
   if(showDir)$("dirLabel").firstElementChild.textContent=dirText();
-  const extP=S.finished?null:currentExtPlayer();
+  const extP=(S.finished||!S.rot)?null:currentExtPlayer(); // 單人模式不顯示延長標記框
   const extText=extP?"⏱ 已延長 +"+extP.ext+" 秒"+(extP.extCount>1?"（"+extP.extCount+" 次）":""):"";
   $("extLabel").classList.toggle("hidden",!extP);
   if(extP)$("extLabel").firstElementChild.textContent=extText;
@@ -564,7 +559,6 @@ function render(){
     $("btnModeRot").classList.toggle("sel",S.rot);
     $("btnModeSingle").classList.toggle("sel",!S.rot);
     $("rotCard").classList.toggle("hidden",!S.rot);
-    $("singleCard").classList.toggle("hidden",S.rot);
     $("btnPrev").classList.toggle("hidden",!S.rot);
     $("durLabel").textContent=S.rot?"每位發言時間（秒）":"發言時間（秒）";
     $("cntVal").textContent=playerCount+" 人";
@@ -844,7 +838,7 @@ $("btnModeRot").onclick=()=>{
 $("btnModeSingle").onclick=()=>{
   if(!S.rot)return;
   S.rot=false;S.finished=false;
-  S.speakerName=$("spkName").value.trim();
+  S.speakerName="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
 };
@@ -918,7 +912,6 @@ $("presets").addEventListener("click",e=>{
 });
 $("durMinus").onclick=()=>setDuration(S.duration-5);
 $("durPlus").onclick=()=>setDuration(S.duration+5);
-$("spkName").addEventListener("input",e=>{if(!S.rot){S.speakerName=e.target.value.trim();hostChanged();}});
 function toggleStartPause(){
   if(S.finished){restartRound(true);return;}
   if(S.running){S.remainMs=Math.max(0,currentRemainMs());S.running=false;S.endsAt=null;}
@@ -955,7 +948,7 @@ $("btnReset").onclick=()=>{
 $("btnNext").onclick=()=>{
   if(S.rot){advance(S.running);return;}
   clearExtMarks(); // 單人模式換下一位：上一位的延長標記不帶到下一位，也不顯示幾號
-  S.speakerName="";$("spkName").value="";
+  S.speakerName="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
 };
@@ -1006,6 +999,7 @@ function resetForHost(){
     const startIdx=Math.max(0,Math.min(S.players.length-1,startAt-1));
     const first=findFirst(startIdx);
     S.cur=first>=0?first:startIdx;syncSpeakerFromCur();}
+  else S.speakerName="";
 }
 $("btnCreate").onclick=async()=>{
   mode="host";hostId=Math.random().toString(36).slice(2,12);viewers.clear();lastPresenceReplyAt=0;
