@@ -87,6 +87,8 @@
   .switch.on{background:var(--accent)} .switch.on::after{left:25px}
   .soundgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .soundgrid button{padding:11px 4px;font-size:15px}
+  .soundgrid.locked button{opacity:.5}
+  .soundgrid.locked button.sel{opacity:1;outline:2px solid var(--warn);outline-offset:1px}
   .soundsep{height:1px;background:var(--border);margin:12px 0}
 
   /* 全螢幕大字 */
@@ -257,7 +259,8 @@
     </div>
 
     <div class="card">
-      <p class="label">🔔 聲音設定（這台手機自己的設定，點選會試聽）</p>
+      <p class="label" id="soundTitle">🔔 聲音設定（這台手機自己的設定，點選會試聽）</p>
+      <p class="hint hidden" id="soundLockHint" style="margin:0 0 8px">提示音與時間到聲音由主持人控制，全場一致，觀看者不能改選（點按鈕可試聽）；下面的聲音開關與震動還是你自己控制，不想聽可以關掉。</p>
       <div class="toggle"><span>聲音開關</span><button class="switch on" id="swSound" aria-label="聲音開關"></button></div>
       <div class="toggle"><span>震動</span><button class="switch on" id="swVibrate" aria-label="震動開關"></button></div>
       <div class="soundsep"></div>
@@ -437,6 +440,13 @@ function loadSoundChoice(key,fallback){
 function saveSoundChoice(key,val){try{localStorage.setItem(key,val);}catch(e){}}
 let promptSound=loadSoundChoice("limoon-timer-prompt-sound","bell"); // 預設：最後 30 秒鈴聲
 let endSound=loadSoundChoice("limoon-timer-end-sound","beep"); // 預設：時間到嗶聲
+/* 主持人統一控制聲音：主持人的提示音/結束音隨狀態同步給觀看者，全場一致。
+   觀看者收到後改播主持人的選擇、不能改選（只能試聽），但自己的聲音/震動開關照舊。
+   主持人/單機用自己的選擇；舊版主持人沒送聲音欄位時，觀看者用自己的選擇。 */
+let hostPromptSound=null, hostEndSound=null;
+function effPromptSound(){return (mode==="viewer"&&hostPromptSound)?hostPromptSound:promptSound;}
+function effEndSound(){return (mode==="viewer"&&hostEndSound)?hostEndSound:endSound;}
+function soundLocked(){return mode==="viewer"&&!!hostPromptSound;}
 let warnedFor=null, prevRemainMs=null, prevEndsKey=null; // 最後 30 秒提示：只在自然跨過 30 秒時響一次
 let rosterCache="", viewerRosterCache="";
 
@@ -688,22 +698,30 @@ function playSound(id,kind,force){
   }
 }
 function playPrompt(){
-  playSound(promptSound,"prompt");
+  playSound(effPromptSound(),"prompt");
   if(vibrateOn&&navigator.vibrate)navigator.vibrate(90); // 短震一下，和時間到的長震區分
 }
 function alertEnd(){
-  playSound(endSound,"end");
+  playSound(effEndSound(),"end");
   if(vibrateOn&&navigator.vibrate)navigator.vibrate([300,120,300,120,500]);
 }
 function alertAdvance(){
-  playSound(endSound,"end");
+  playSound(effEndSound(),"end");
   if(vibrateOn&&navigator.vibrate)navigator.vibrate([250,100,250]);
 }
 function renderSoundSettings(){
+  const locked=soundLocked();
   document.querySelectorAll("#promptSounds button").forEach(b=>
-    b.classList.toggle("sel",b.dataset.sound===promptSound));
+    b.classList.toggle("sel",b.dataset.sound===effPromptSound()));
   document.querySelectorAll("#endSounds button").forEach(b=>
-    b.classList.toggle("sel",b.dataset.sound===endSound));
+    b.classList.toggle("sel",b.dataset.sound===effEndSound()));
+  $("promptSounds").classList.toggle("locked",locked);
+  $("endSounds").classList.toggle("locked",locked);
+  $("soundLockHint").classList.toggle("hidden",!locked);
+  $("soundTitle").textContent=locked
+    ?"🔔 聲音設定（由主持人控制，全場一致）"
+    :(mode==="host"?"🔔 聲音設定（你選的聲音會同步給所有觀看者，點選會試聽）"
+      :"🔔 聲音設定（這台手機自己的設定，點選會試聽）");
 }
 setInterval(render,100);
 
@@ -735,6 +753,12 @@ function canonicalState2(m){
   return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,rot:m.rot,cur:m.cur,
     finished:m.finished,players:m.players,dir:m.dir});
 }
+/* sig3 簽主持人的聲音選擇。獨立一組簽章、不動 sig/sig2 的內容，
+   舊版觀看端會忽略不認識的欄位，倒數與輪流顯示照常，不會壞掉 */
+function canonicalState3(m){
+  return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,
+    promptSound:m.promptSound,endSound:m.endSound});
+}
 async function verifyState(m){
   if(!m.pub||!m.sig)return null;
   if(lockedPub&&m.pub!==lockedPub)return null; // 已鎖定主持人公鑰，其他人的訊息忽略
@@ -751,7 +775,12 @@ async function verifyState(m){
       rotOk=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
         b64decode(m.sig2),new TextEncoder().encode(canonicalState2(m)));
     }
-    return {rotOk};
+    let soundOk=false;
+    if(m.sig3&&SOUND_IDS.includes(m.promptSound)&&SOUND_IDS.includes(m.endSound)){
+      soundOk=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
+        b64decode(m.sig3),new TextEncoder().encode(canonicalState3(m)));
+    }
+    return {rotOk,soundOk};
   }catch(e){return null;}
 }
 
@@ -765,6 +794,7 @@ async function publishState(){
     duration:S.duration,total:S.total,
     running:S.running,endsAt:S.endsAt,remainMs:Math.round(currentRemainMs()),
     rot:S.rot,cur:S.cur,finished:S.finished,dir:S.dir,
+    promptSound,endSound, // 主持人的聲音選擇，觀看者照這個播，全場一致
     players:S.players.map(p=>({name:p.name,out:!!p.out,done:!!p.done,ext:p.ext||0,extCount:p.extCount||0}))
   };
   try{
@@ -773,6 +803,8 @@ async function publishState(){
       hostKeyPair.privateKey,new TextEncoder().encode(canonicalState(m))));
     m.sig2=b64encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
       hostKeyPair.privateKey,new TextEncoder().encode(canonicalState2(m))));
+    m.sig3=b64encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+      hostKeyPair.privateKey,new TextEncoder().encode(canonicalState3(m))));
   }catch(e){return;}
   if(mode==="host"&&mqtt)mqtt.publish(topicState(),JSON.stringify(m),true);
 }
@@ -804,6 +836,11 @@ async function applyRemoteVerified(payload){
     S.cur=Math.max(0,Math.min(S.players.length-1,m.cur|0));
   }else{
     S.rot=false;S.finished=false;S.players=[];S.cur=0; // 舊版主持人：單人顯示
+  }
+  if(verdict.soundOk){
+    // 採用主持人的聲音選擇（不覆寫觀看者自己存的選擇，離開房間後恢復）
+    hostPromptSound=m.promptSound;hostEndSound=m.endSound;
+    renderSoundSettings();
   }
   render();
 }
@@ -853,8 +890,9 @@ function enterStage(){
   $("inviteBox").classList.toggle("hidden",mode!=="host");
   $("stageFoot").textContent=
     mode==="host"?"你是主持人，只有你能控制計時。請保持此畫面開啟。":
-    mode==="viewer"?"觀看模式：由主持人控制，你的手機會自動同步。":
+    mode==="viewer"?"觀看模式：由主持人控制，你的手機會自動同步，提示音也跟主持人選的一致（聲音開關可自己關）。":
     "單機模式：只有這台手機顯示。";
+  renderSoundSettings();
   keepAwake();render();
 }
 function leave(){
@@ -865,6 +903,7 @@ function leave(){
   mode=null;room=null;lockedHostId=null;clockOffset=0;viewers.clear();
   hostKeyPair=null;hostPubB64=null;lockedPub=null;lastStateSentAt=0;
   hostFingerprint=null;expectedFingerprint=null;dirManual=false;
+  hostPromptSound=null;hostEndSound=null;renderSoundSettings(); // 離開房間恢復自己選的聲音
   if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}
   $("stage").classList.add("hidden");$("home").classList.remove("hidden");
 }
@@ -1121,6 +1160,7 @@ $("btnJoin").onclick=()=>{
   const code=raw.replace(/[^A-Za-z0-9]/g,"").toUpperCase();
   if(code.length!==6){const el=$("joinCode");el.focus();el.style.borderColor="var(--danger)";el.value="";el.placeholder="請輸入 6 碼代碼";setTimeout(()=>{el.style.borderColor="";el.placeholder="ABC123";},2000);return;}
   mode="viewer";room=code;lockedHostId=null;lockedPub=null;clockOffset=0;lastStateSentAt=0;
+  hostPromptSound=null;hostEndSound=null; // 等主持人同步聲音過來才鎖定
   S.running=false;S.endsAt=null;S.remainMs=S.duration*1000;
   S.rot=false;S.finished=false;S.players=[];S.cur=0;
   enterStage();setConn(false,"連線中…");startMqtt();
@@ -1165,17 +1205,21 @@ $("swSound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",
 $("swVibrate").onclick=e=>{vibrateOn=!vibrateOn;e.currentTarget.classList.toggle("on",vibrateOn);if(vibrateOn&&navigator.vibrate)navigator.vibrate(80);};
 $("promptSounds").addEventListener("click",e=>{
   const b=e.target.closest("button[data-sound]");if(!b)return;
+  if(soundLocked()){playSound(b.dataset.sound,"prompt",true);return;} // 觀看者：只能試聽，不能改選
   promptSound=b.dataset.sound;
   saveSoundChoice("limoon-timer-prompt-sound",promptSound);
   renderSoundSettings();
   playSound(promptSound,"prompt",true); // 試聽
+  if(mode==="host")publishState(); // 主持人改聲音，立刻同步給所有觀看者
 });
 $("endSounds").addEventListener("click",e=>{
   const b=e.target.closest("button[data-sound]");if(!b)return;
+  if(soundLocked()){playSound(b.dataset.sound,"end",true);return;} // 觀看者：只能試聽，不能改選
   endSound=b.dataset.sound;
   saveSoundChoice("limoon-timer-end-sound",endSound);
   renderSoundSettings();
   playSound(endSound,"end",true); // 試聽
+  if(mode==="host")publishState(); // 主持人改聲音，立刻同步給所有觀看者
 });
 renderSoundSettings();
 render();
