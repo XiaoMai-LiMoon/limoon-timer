@@ -24,9 +24,8 @@
   button.big{width:100%;font-size:19px;padding:18px}
   button.sel{background:var(--accent);color:#fff;font-weight:700}
   button:disabled{opacity:.45}
-  input,textarea{font-family:inherit;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  input{font-family:inherit;background:var(--bg);border:1px solid var(--border);color:var(--text);
     border-radius:12px;padding:14px;font-size:18px;width:100%;text-align:center}
-  textarea{text-align:left;font-size:16px;line-height:1.6;resize:vertical;min-height:110px}
   input.code{text-transform:uppercase;letter-spacing:6px;font-weight:700;font-size:24px}
   .row{display:flex;gap:10px}
   .row>*{flex:1}
@@ -172,23 +171,13 @@
 
       <!-- 輪流設定 -->
       <div class="card" id="rotCard">
-        <div class="seg" style="margin-bottom:12px" aria-label="名單來源">
-          <button id="btnSrcCount" class="sel">用人數</button>
-          <button id="btnSrcList">貼名單</button>
-        </div>
-        <div id="srcCountBox">
+        <div>
           <p class="label">玩家人數（照號碼輪流）</p>
           <div class="stepper">
             <button id="cntMinus" aria-label="減少人數">−</button>
             <div class="val" id="cntVal">12 人</div>
             <button id="cntPlus" aria-label="增加人數">＋</button>
           </div>
-        </div>
-        <div id="srcListBox" class="hidden">
-          <p class="label">名單（每行一位，照這個順序輪流）</p>
-          <textarea id="nameList" placeholder="小明&#10;小華&#10;阿哲"></textarea>
-          <div style="height:10px"></div>
-          <button class="big" id="btnApplyList">套用名單並重新開始輪次</button>
         </div>
         <div style="height:14px"></div>
         <p class="label">從第幾位開始</p>
@@ -207,7 +196,7 @@
         </div>
         <p class="hint">預設看開頭號碼：1～9 號順序（號碼往上），10 號以上逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
         <div class="roster" id="roster"></div>
-        <p class="hint">點上面的號碼／名字可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是有延長過（整輪重來時清除）。</p>
+        <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是有延長過（整輪重來時清除）。</p>
         <div style="height:10px"></div>
         <div class="grid2">
           <button id="btnOutNext">目前出局，換下一位</button>
@@ -422,8 +411,8 @@ const S={ // 計時狀態（主持端為權威來源；觀看端由訊息更新�
   running:false, endsAt:null, remainMs:90000,
   rot:true, players:[], cur:0, finished:false, dir:1  // 輪流計時；dir 1=順序 -1=逆序（預設由開頭號碼決定，主持人可手動切換）
 };
-let playerCount=12, startAt=1, listSource=false; // 主持端輪流設定（不需同步的部份）
-let dirManual=false; // 主持人手動切換過方向後以手動為準，直到重新選開頭號碼／名單才回到預設
+let playerCount=12, startAt=1; // 主持端輪流設定（不需同步的部份）
+let dirManual=false; // 主持人手動切換過方向後以手動為準，直到重新選開頭號碼才回到預設
 let soundOn=true, vibrateOn=true, alertedFor=null, audioCtx=null, wakeLock=null;
 const SOUND_IDS=["soft","beep","bell","chime","electronic","none"];
 function loadSoundChoice(key,fallback){
@@ -896,14 +885,7 @@ function restartRound(autoStart){
   syncSpeakerFromCur();hostChanged();
 }
 function rebuildPlayers(){
-  if(listSource){
-    const names=$("nameList").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,30);
-    if(names.length<2)return false;
-    S.players=names.map(name=>({name:name.slice(0,12),out:false,done:false,ext:0,extCount:0}));
-    playerCount=S.players.length;
-  }else{
-    S.players=makePlayers(playerCount);
-  }
+  S.players=makePlayers(playerCount);
   startAt=Math.max(1,Math.min(S.players.length,startAt));
   return true;
 }
@@ -944,23 +926,6 @@ $("btnModeSingle").onclick=()=>{
   S.speakerName="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
-};
-$("btnSrcCount").onclick=()=>{
-  listSource=false;
-  $("btnSrcCount").classList.add("sel");$("btnSrcList").classList.remove("sel");
-  $("srcCountBox").classList.remove("hidden");$("srcListBox").classList.add("hidden");
-  dirManual=false;rebuildPlayers();restartRound(false);
-};
-$("btnSrcList").onclick=()=>{
-  listSource=true;
-  $("btnSrcList").classList.add("sel");$("btnSrcCount").classList.remove("sel");
-  $("srcListBox").classList.remove("hidden");$("srcCountBox").classList.add("hidden");
-  $("nameList").focus();
-};
-$("btnApplyList").onclick=()=>{
-  if(rebuildPlayers()){dirManual=false;restartRound(false);}
-  else{$("nameList").focus();$("nameList").style.borderColor="var(--danger)";
-    setTimeout(()=>$("nameList").style.borderColor="",2000);}
 };
 $("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);dirManual=false;rebuildPlayers();restartRound(false);};
 $("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
@@ -1028,7 +993,7 @@ $("btnStartPause").onclick=toggleStartPause;
 $("fsStartPause").onclick=toggleStartPause;
 function addSeconds(sec){
   if(S.finished)return;
-  /* 標記目前發言者有延長過（累計秒數與次數），名單/觀看/全螢幕都看得到，本輪結束前保留 */
+  /* 標記目前發言者有延長過（累計秒數與次數），號碼列/觀看/全螢幕都看得到，本輪結束前保留 */
   const idx=S.rot?S.cur:S.speakerNo-1;
   if(idx>=0&&idx<40){
     while(S.players.length<=idx)S.players.push({name:"",out:false,done:false,ext:0,extCount:0});
