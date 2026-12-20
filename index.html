@@ -39,6 +39,9 @@
   .speaker{text-align:center;font-size:26px;font-weight:800;margin:8px 0 0;min-height:34px}
   .nextup{text-align:center;color:var(--muted);font-size:16px;margin:2px 0 0;min-height:22px}
   .nextup b{color:var(--text)}
+  .dirlabel{text-align:center;margin:6px 0 0}
+  .dirlabel span{display:inline-block;background:var(--card2);border:1px solid var(--border);
+    border-radius:99px;padding:4px 14px;font-size:14px;font-weight:700;color:var(--warn)}
   .clock{text-align:center;font-size:clamp(84px,26vw,140px);font-weight:800;line-height:1.05;
     font-variant-numeric:tabular-nums;letter-spacing:2px;margin:2px 0}
   .clock.warn{color:var(--warn)}
@@ -67,6 +70,10 @@
   .chip.done::after{content:" ✓"}
   .chip.out{opacity:.45;text-decoration:line-through}
   .chip.out::after{content:" 出局";text-decoration:none;font-size:12px}
+  .chip.ext:not(.cur){background:rgba(255,201,60,.18);color:var(--warn);font-weight:700}
+  .chip.done.ext{opacity:.9}
+  .extlabel span{background:rgba(255,201,60,.16);border-color:rgba(255,201,60,.5);color:var(--warn)}
+  .fs-ext{color:var(--warn);font-weight:700}
   span.chip{display:inline-flex;align-items:center}
   .hidden{display:none!important}
   .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:16px;line-height:1.7}
@@ -110,7 +117,7 @@
     <div class="card">
       <p class="label">我是主持人</p>
       <button class="primary big" id="btnCreate">建立房間</button>
-      <p class="foot">建立後複製邀請訊息傳給大家，貼上就能加入；<br>也可以唸 6 碼房間代碼讓他們輸入。</p>
+      <p class="foot">建立後複製邀請訊息傳給大家，點網站連結就能加入；<br>也可以唸 6 碼房間代碼讓他們輸入。</p>
     </div>
     <div class="card">
       <p class="label">我來觀看，輸入房間代碼</p>
@@ -138,10 +145,12 @@
             <button class="primary" id="btnCopyInvite">📋 複製邀請訊息</button>
             <button id="btnCopyCode">複製代碼</button>
           </div>
-          <p class="foot" style="margin-top:8px">邀請訊息傳到群組，大家整段貼到代碼欄就自動加入；也可以只唸 6 碼代碼。</p>
+          <p class="foot" style="margin-top:8px">邀請訊息包含網站連結和房間代碼，傳到群組大家點連結就直接加入；也可以整段貼到代碼欄，或只唸 6 碼代碼。</p>
         </div>
       </div>
       <div class="speaker" id="speakerLabel">尚未開始</div>
+      <p class="dirlabel hidden" id="dirLabel"><span></span></p>
+      <p class="dirlabel extlabel hidden" id="extLabel"><span></span></p>
       <p class="nextup hidden" id="nextLabel"></p>
       <div class="clock" id="clock">1:30</div>
       <div class="bar"><i id="barFill" style="width:100%"></i></div>
@@ -187,8 +196,15 @@
         </div>
         <div style="height:10px"></div>
         <button class="big" id="btnRandomStart">🎲 隨機一位開始</button>
+        <div style="height:14px"></div>
+        <p class="label">發言方向（隨時可切換，下一位照這個方向）</p>
+        <div class="seg" style="margin-bottom:0" aria-label="發言方向">
+          <button id="btnDirFwd">➡ 順序發言</button>
+          <button id="btnDirRev">⬅ 逆序發言</button>
+        </div>
+        <p class="hint">預設看開頭號碼：1～9 號順序（號碼往上），10 號以上逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
         <div class="roster" id="roster"></div>
-        <p class="hint">點上面的號碼／名字可以標記出局（不再輪到），再點一次恢復。✓ 是已發言。</p>
+        <p class="hint">點上面的號碼／名字可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是有延長過（整輪重來時清除）。</p>
         <div style="height:10px"></div>
         <div class="grid2">
           <button id="btnOutNext">目前出局，換下一位</button>
@@ -226,6 +242,10 @@
       <div class="card">
         <button class="primary big" id="btnStartPause">▶ 開始</button>
         <div style="height:10px"></div>
+        <div id="dirToggleBox">
+          <button class="big" id="btnDirToggle">➡ 目前順序發言，點我切換逆序</button>
+          <div style="height:10px"></div>
+        </div>
         <div class="grid2">
           <button id="btnAdd30">＋30 秒</button>
           <button id="btnAdd60">＋60 秒</button>
@@ -258,6 +278,7 @@
     <button class="primary" id="fsStartPause">▶ 開始</button>
     <button id="fsAdd30">＋30 秒</button>
     <button id="fsNextBtn">下一位 ➜</button>
+    <button id="fsDirBtn">切換逆序</button>
   </div>
 </div>
 
@@ -380,13 +401,14 @@ let hostFingerprint=null, expectedFingerprint=null; // 指紋只放在邀請訊�
 const S={ // 計時狀態（主持端為權威來源；觀看端由訊息更新）
   speakerNo:1, speakerName:"", duration:90, total:90,
   running:false, endsAt:null, remainMs:90000,
-  rot:true, players:[], cur:0, finished:false   // 輪流計時
+  rot:true, players:[], cur:0, finished:false, dir:1  // 輪流計時；dir 1=順序 -1=逆序（預設由開頭號碼決定，主持人可手動切換）
 };
 let playerCount=12, startAt=1, listSource=false; // 主持端輪流設定（不需同步的部份）
+let dirManual=false; // 主持人手動切換過方向後以手動為準，直到重新選開頭號碼／名單才回到預設
 let soundOn=true, vibrateOn=true, alertedFor=null, audioCtx=null, wakeLock=null;
 let rosterCache="", viewerRosterCache="";
 
-function makePlayers(n){return Array.from({length:n},()=>({name:"",out:false,done:false}));}
+function makePlayers(n){return Array.from({length:n},()=>({name:"",out:false,done:false,ext:0,extCount:0}));}
 S.players=makePlayers(playerCount);
 function playerLabel(i){
   const p=S.players[i];if(!p)return (i+1)+" 號";
@@ -398,25 +420,49 @@ function syncSpeakerFromCur(){
     S.speakerName=S.players[S.cur]?S.players[S.cur].name:"";
   }
 }
-/* 從 from 之後（環狀）找下一位還沒發言、未出局的人；找不到回 -1 */
+/* 發言方向預設由開頭號碼決定：1～9 號順序（往上），10 號以上逆序（往下）；主持人可隨時手動切換 */
+function dirForStart(no){return no>=10?-1:1;}
+function dirText(){return S.dir<0?"⬅ 逆序發言":"➡ 順序發言";}
+/* 從 from 之後（環狀、照目前方向）找下一位還沒發言、未出局的人；找不到回 -1 */
 function findNext(from){
   const n=S.players.length;
   for(let k=1;k<=n;k++){
-    const i=(from+k)%n, p=S.players[i];
+    const i=((from+S.dir*k)%n+n)%n, p=S.players[i];
     if(p&&!p.out&&!p.done)return i;
   }
   return -1;
 }
+/* 上一位 = 發言順序的反方向 */
 function findPrev(from){
   const n=S.players.length;
   for(let k=1;k<=n;k++){
-    const i=((from-k)%n+n)%n, p=S.players[i];
+    const i=((from-S.dir*k)%n+n)%n, p=S.players[i];
+    if(p&&!p.out)return i;
+  }
+  return -1;
+}
+/* 從開頭位置（含）照方向找第一位未出局的人 */
+function findFirst(from){
+  const n=S.players.length;
+  for(let k=0;k<n;k++){
+    const i=((from+S.dir*k)%n+n)%n, p=S.players[i];
     if(p&&!p.out)return i;
   }
   return -1;
 }
 function doneCount(){return S.players.filter(p=>p.done).length;}
 function aliveCount(){return S.players.filter(p=>!p.out).length;}
+/* 延長標記：按 +30/+60 秒時記在目前發言者身上（累計秒數與次數），保留到本輪結束，整輪重來清除 */
+function currentExtPlayer(){
+  const i=S.rot?S.cur:S.speakerNo-1;
+  const p=S.players[i];
+  return (p&&p.ext>0)?p:null;
+}
+function clearExtMarks(){S.players.forEach(p=>{p.ext=0;p.extCount=0;});}
+function extendedSummary(){
+  const list=S.players.map((p,i)=>p.ext>0?playerLabel(i)+"（+"+p.ext+" 秒）":null).filter(Boolean);
+  return list.length?"有延長："+list.join("、"):"";
+}
 
 function topicState(){return "limoon/talktimer/v1/"+room+"/state";}
 function topicPresence(){return "limoon/talktimer/v1/"+room+"/presence";}
@@ -441,8 +487,8 @@ function currentRemainMs(){
 }
 function chipHtml(i,clickable){
   const p=S.players[i];
-  const cls="chip"+(i===S.cur&&!S.finished?" cur":"")+(p.out?" out":(p.done?" done":""));
-  const label=escapeHtml(p.name?((i+1)+" "+p.name):((i+1)+" 號"));
+  const cls="chip"+(i===S.cur&&!S.finished?" cur":"")+(p.out?" out":(p.done?" done":""))+(p.ext>0?" ext":"");
+  const label=escapeHtml(p.name?((i+1)+" "+p.name):((i+1)+" 號"))+(p.ext>0?" ⏱+"+p.ext:"");
   return clickable
     ? '<button type="button" class="'+cls+'" data-idx="'+i+'" aria-label="標記 '+label+' 出局或恢復">'+label+"</button>"
     : '<span class="'+cls+'">'+label+"</span>";
@@ -474,11 +520,19 @@ function render(){
 
   const spk=S.finished?"🎉 全部發言完成":speakerText()+" 發言";
   $("speakerLabel").textContent=spk;
+  const showDir=S.rot&&S.players.length>0&&!S.finished;
+  $("dirLabel").classList.toggle("hidden",!showDir);
+  if(showDir)$("dirLabel").firstElementChild.textContent=dirText();
+  const extP=S.finished?null:currentExtPlayer();
+  const extText=extP?"⏱ 已延長 +"+extP.ext+" 秒"+(extP.extCount>1?"（"+extP.extCount+" 次）":""):"";
+  $("extLabel").classList.toggle("hidden",!extP);
+  if(extP)$("extLabel").firstElementChild.textContent=extText;
   const nx=nextText();
   $("nextLabel").innerHTML=nx;
   $("nextLabel").classList.toggle("hidden",!nx);
+  const extSum=S.finished?extendedSummary():"";
   const state =
-    S.finished ? "本輪結束" :
+    S.finished ? ("本輪結束"+(extSum?" · "+extSum:"")) :
     remain<=0 ? (S.rot&&mode!=="viewer"?"⏰ 時間到，換下一位…":"⏰ 時間到！") :
     S.running ? "計時中…" :
     (S.remainMs>=S.total*1000 ? "準備開始" : "已暫停");
@@ -488,12 +542,16 @@ function render(){
   // 全螢幕大字同步更新
   if(!$("fsOverlay").classList.contains("hidden")){
     $("fsSpeaker").textContent=spk;
-    $("fsNext").innerHTML=nx;
+    $("fsNext").innerHTML=(showDir?dirText()+(nx?"　":""):"")+nx+
+      (extText?'　<span class="fs-ext">'+extText+"</span>":"")+
+      (extSum?'　<span class="fs-ext">⏱ '+escapeHtml(extSum)+"</span>":"");
     const fc=$("fsClock");fc.textContent=fmt(remain);fc.className="fs-clock "+cls;
     const ff=$("fsBarFill");ff.style.width=pct+"%";ff.className=(cls==="done"?"danger":cls);
     $("fsState").textContent=state;
     $("fsStartPause").textContent=startPauseLabel(remain);
     $("fsNextBtn").classList.toggle("hidden",!S.rot||S.finished);
+    $("fsDirBtn").textContent=S.dir<0?"切換順序":"切換逆序";
+    $("fsDirBtn").classList.toggle("hidden",!S.rot);
   }
 
   if(mode!=="viewer"){
@@ -506,6 +564,10 @@ function render(){
     $("spkVal").textContent=S.speakerNo+" 號";
     $("cntVal").textContent=playerCount+" 人";
     $("startVal").textContent="第 "+startAt+" 位";
+    $("btnDirFwd").classList.toggle("sel",S.dir>0);
+    $("btnDirRev").classList.toggle("sel",S.dir<0);
+    $("dirToggleBox").classList.toggle("hidden",!S.rot);
+    $("btnDirToggle").textContent=S.dir<0?"⬅ 目前逆序發言，點我切換順序":"➡ 目前順序發言，點我切換逆序";
     $("durVal").textContent=S.duration+" 秒";
     document.querySelectorAll("#presets button").forEach(b=>
       b.classList.toggle("sel",+b.dataset.sec===S.duration));
@@ -581,7 +643,7 @@ function canonicalState(m){
 }
 function canonicalState2(m){
   return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,rot:m.rot,cur:m.cur,
-    finished:m.finished,players:m.players});
+    finished:m.finished,players:m.players,dir:m.dir});
 }
 async function verifyState(m){
   if(!m.pub||!m.sig)return null;
@@ -612,8 +674,8 @@ async function publishState(){
     speakerNo:S.speakerNo,speakerName:S.speakerName,
     duration:S.duration,total:S.total,
     running:S.running,endsAt:S.endsAt,remainMs:Math.round(currentRemainMs()),
-    rot:S.rot,cur:S.cur,finished:S.finished,
-    players:S.players.map(p=>({name:p.name,out:!!p.out,done:!!p.done}))
+    rot:S.rot,cur:S.cur,finished:S.finished,dir:S.dir,
+    players:S.players.map(p=>({name:p.name,out:!!p.out,done:!!p.done,ext:p.ext||0,extCount:p.extCount||0}))
   };
   try{
     m.pub=hostPubB64;
@@ -644,9 +706,11 @@ async function applyRemoteVerified(payload){
   S.duration=m.duration;S.total=m.total;
   S.running=m.running;S.endsAt=m.endsAt;S.remainMs=m.remainMs;
   if(verdict.rotOk){
-    S.rot=!!m.rot;S.finished=!!m.finished;
+    S.rot=!!m.rot;S.finished=!!m.finished;S.dir=m.dir===-1?-1:1;
     S.players=m.players.slice(0,40).map(p=>({
-      name:String(p&&p.name||"").slice(0,20),out:!!(p&&p.out),done:!!(p&&p.done)}));
+      name:String(p&&p.name||"").slice(0,20),out:!!(p&&p.out),done:!!(p&&p.done),
+      ext:Math.max(0,Math.min(3600,(p&&p.ext)|0)),
+      extCount:Math.max(0,Math.min(99,(p&&p.extCount)|0))}));
     S.cur=Math.max(0,Math.min(S.players.length-1,m.cur|0));
   }else{
     S.rot=false;S.finished=false;S.players=[];S.cur=0; // 舊版主持人：單人顯示
@@ -709,7 +773,7 @@ function leave(){
   clearInterval(presenceTimer);clearInterval(heartbeatTimer);
   mode=null;room=null;lockedHostId=null;clockOffset=0;viewers.clear();
   hostKeyPair=null;hostPubB64=null;lockedPub=null;lastStateSentAt=0;
-  hostFingerprint=null;expectedFingerprint=null;
+  hostFingerprint=null;expectedFingerprint=null;dirManual=false;
   if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}
   $("stage").classList.add("hidden");$("home").classList.remove("hidden");
 }
@@ -736,14 +800,12 @@ function advance(autoStart){
 }
 function restartRound(autoStart){
   S.players.forEach(p=>{p.done=false;});
+  clearExtMarks(); // 整輪重來：延長標記清除
   S.finished=false;
-  let idx=Math.max(0,Math.min(S.players.length-1,startAt-1));
-  if(S.players[idx]&&S.players[idx].out){
-    const nx=findNext(idx-1<0?S.players.length-1:idx-1);
-    // findNext 從 idx-1 往後找，等於從 idx 開始找
-    idx=nx>=0?nx:idx;
-  }
-  S.cur=idx;
+  if(!dirManual)S.dir=dirForStart(startAt); // 預設：開頭 1～9 號順序、10 號以上逆序；手動切換過就保留手動方向
+  const startIdx=Math.max(0,Math.min(S.players.length-1,startAt-1));
+  const first=findFirst(startIdx); // 開頭出局就照方向找下一位未出局的
+  S.cur=first>=0?first:startIdx;
   if(aliveCount()===0){S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;}
   else resetTimerForCurrent(autoStart);
   syncSpeakerFromCur();hostChanged();
@@ -752,7 +814,7 @@ function rebuildPlayers(){
   if(listSource){
     const names=$("nameList").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,30);
     if(names.length<2)return false;
-    S.players=names.map(name=>({name:name.slice(0,12),out:false,done:false}));
+    S.players=names.map(name=>({name:name.slice(0,12),out:false,done:false,ext:0,extCount:0}));
     playerCount=S.players.length;
   }else{
     S.players=makePlayers(playerCount);
@@ -785,7 +847,7 @@ $("btnSrcCount").onclick=()=>{
   listSource=false;
   $("btnSrcCount").classList.add("sel");$("btnSrcList").classList.remove("sel");
   $("srcCountBox").classList.remove("hidden");$("srcListBox").classList.add("hidden");
-  rebuildPlayers();restartRound(false);
+  dirManual=false;rebuildPlayers();restartRound(false);
 };
 $("btnSrcList").onclick=()=>{
   listSource=true;
@@ -794,19 +856,20 @@ $("btnSrcList").onclick=()=>{
   $("nameList").focus();
 };
 $("btnApplyList").onclick=()=>{
-  if(rebuildPlayers())restartRound(false);
+  if(rebuildPlayers()){dirManual=false;restartRound(false);}
   else{$("nameList").focus();$("nameList").style.borderColor="var(--danger)";
     setTimeout(()=>$("nameList").style.borderColor="",2000);}
 };
-$("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);rebuildPlayers();restartRound(false);};
-$("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);rebuildPlayers();restartRound(false);};
-$("startMinus").onclick=()=>{startAt=Math.max(1,startAt-1);if(!S.running&&doneCount()===0)restartRound(false);else render();};
-$("startPlus").onclick=()=>{startAt=Math.min(S.players.length,startAt+1);if(!S.running&&doneCount()===0)restartRound(false);else render();};
+$("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);dirManual=false;rebuildPlayers();restartRound(false);};
+$("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
+/* 重新選開頭號碼＝新一輪設定，方向回到預設（進行中只清手動旗標，整輪重來時才套用，不影響目前這輪） */
+$("startMinus").onclick=()=>{startAt=Math.max(1,startAt-1);dirManual=false;if(!S.running&&doneCount()===0)restartRound(false);else render();};
+$("startPlus").onclick=()=>{startAt=Math.min(S.players.length,startAt+1);dirManual=false;if(!S.running&&doneCount()===0)restartRound(false);else render();};
 $("btnRandomStart").onclick=()=>{
   const alive=S.players.map((p,i)=>p.out?-1:i).filter(i=>i>=0);
   if(!alive.length)return;
   startAt=alive[Math.floor(Math.random()*alive.length)]+1;
-  restartRound(false);
+  dirManual=false;restartRound(false);
 };
 $("roster").addEventListener("click",e=>{
   const b=e.target.closest("button[data-idx]");if(!b)return;
@@ -834,6 +897,16 @@ $("btnOutNext").onclick=()=>{
   syncSpeakerFromCur();hostChanged();
 };
 $("btnRestartRound").onclick=()=>restartRound(false);
+/* 手動切換發言方向：目前發言者不變，下一位／自動換人／上一位即刻照新方向，並同步給觀看端 */
+function setDir(d){
+  S.dir=d<0?-1:1;dirManual=true;
+  hostChanged();
+}
+function toggleDir(){setDir(-S.dir);}
+$("btnDirFwd").onclick=()=>setDir(1);
+$("btnDirRev").onclick=()=>setDir(-1);
+$("btnDirToggle").onclick=toggleDir;
+$("fsDirBtn").onclick=toggleDir;
 
 $("presets").addEventListener("click",e=>{
   const b=e.target.closest("button[data-sec]");if(b)setDuration(+b.dataset.sec);
@@ -856,6 +929,13 @@ $("btnStartPause").onclick=toggleStartPause;
 $("fsStartPause").onclick=toggleStartPause;
 function addSeconds(sec){
   if(S.finished)return;
+  /* 標記目前發言者有延長過（累計秒數與次數），名單/觀看/全螢幕都看得到，本輪結束前保留 */
+  const idx=S.rot?S.cur:S.speakerNo-1;
+  if(idx>=0&&idx<40){
+    while(S.players.length<=idx)S.players.push({name:"",out:false,done:false,ext:0,extCount:0});
+    const p=S.players[idx];
+    p.ext=(p.ext||0)+sec;p.extCount=(p.extCount||0)+1;
+  }
   S.total+=sec;
   if(S.running)S.endsAt+=sec*1000;else S.remainMs+=sec*1000;
   if(currentRemainMs()>0)alertedFor=null;
@@ -871,6 +951,7 @@ $("btnReset").onclick=()=>{
 };
 $("btnNext").onclick=()=>{
   if(S.rot){advance(S.running);return;}
+  clearExtMarks(); // 單人模式換下一位：上一位的延長標記不帶到下一位
   S.speakerNo=Math.min(99,S.speakerNo+1);
   S.speakerName="";$("spkName").value="";
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
@@ -917,8 +998,12 @@ document.addEventListener("fullscreenchange",()=>{
 function resetForHost(){
   S.finished=false;S.running=false;S.endsAt=null;
   S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
+  clearExtMarks();
   if(S.rot){if(!S.players.length)rebuildPlayers();S.players.forEach(p=>{p.done=false;});
-    S.cur=Math.max(0,Math.min(S.players.length-1,startAt-1));syncSpeakerFromCur();}
+    if(!dirManual)S.dir=dirForStart(startAt);
+    const startIdx=Math.max(0,Math.min(S.players.length-1,startAt-1));
+    const first=findFirst(startIdx);
+    S.cur=first>=0?first:startIdx;syncSpeakerFromCur();}
 }
 $("btnCreate").onclick=async()=>{
   mode="host";hostId=Math.random().toString(36).slice(2,12);viewers.clear();lastPresenceReplyAt=0;
@@ -965,9 +1050,14 @@ async function copyText(text,btn){
   btn.textContent="已複製 ✓";setTimeout(()=>btn.textContent=orig,1800);
 }
 $("btnCopyInvite").onclick=e=>{
-  const msg="⏱ 發言計時器邀請\n房間代碼："+room+
+  // 邀請訊息包含網站連結（帶房間代碼，點開直接加入）＋房間代碼＋驗證碼，
+  // 整段貼到代碼欄也能解析加入（房間代碼／驗證碼欄位保留原格式）
+  const site="https://moonreeantry.github.io/limoon-timer/";
+  const link=site+"?room="+room+(hostFingerprint?"&k="+hostFingerprint:"");
+  const msg="⏱ 發言計時器邀請：開啟 "+link+" 直接加入觀看"+
+    "\n房間代碼："+room+
     (hostFingerprint?"\n驗證碼："+hostFingerprint:"")+
-    "\n開啟發言計時器，把這整段貼到代碼欄按「加入房間」；或只輸入房間代碼。";
+    "\n也可以開啟 "+site+" 輸入房間代碼加入，或把這整段貼到代碼欄按「加入房間」。";
   copyText(msg,e.currentTarget);
 };
 $("btnCopyCode").onclick=e=>copyText(room,e.currentTarget);
