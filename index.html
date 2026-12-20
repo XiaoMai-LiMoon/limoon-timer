@@ -22,6 +22,8 @@
   button:active{transform:scale(.97)}
   button.primary{background:var(--accent);color:#fff;font-weight:700}
   button.danger{background:var(--danger);color:#fff;font-weight:700}
+  .closedbanner{background:rgba(255,77,94,.14);border:1px solid var(--danger);border-radius:12px;
+    padding:14px;margin:12px 0 4px;text-align:center;font-size:16px;font-weight:700;line-height:1.6}
   .confirmbox{margin-top:10px;background:var(--bg);border:1px solid var(--danger);border-radius:12px;padding:12px}
   .confirmbox p{margin:0 0 10px;font-size:14px;line-height:1.6;text-align:center}
   button.big{width:100%;font-size:19px;padding:18px}
@@ -156,6 +158,7 @@
           <p class="foot" style="margin-top:8px">邀請訊息包含網站連結和房間代碼，傳到群組大家點連結就直接加入；也可以整段貼到代碼欄，或只唸 6 碼代碼。</p>
         </div>
       </div>
+      <div class="closedbanner hidden" id="closedBanner">🚪 主持人已離開，房間已關閉<br>倒數已停止，不會再響提示音</div>
       <div class="speaker" id="speakerLabel">尚未開始</div>
       <p class="dirlabel hidden" id="dirLabel"><span></span></p>
       <p class="dirlabel extlabel hidden" id="extLabel"><span></span></p>
@@ -422,6 +425,10 @@ let viewers=new Map();    // host 端：觀看者心跳
 let presenceTimer=null, heartbeatTimer=null;
 let lastStateSentAt=0, lastPresenceReplyAt=0;
 let hostKeyPair=null, hostPubB64=null, lockedPub=null, applyChain=Promise.resolve();
+let roomClosed=false;      // 觀看端：已收到主持人關閉房間通知，倒數凍結、不再響
+let hostClosedSent=false;  // 主持端：已送出關閉通知，不再發布任何狀態（避免遲到心跳復活房間）
+let closedMsgStr=null;     // 主持端：預先簽好的關閉通知，關頁面（pagehide）時能同步立刻送出
+let pageClosing=false;     // pagehide/beforeunload 已處理，避免重複送出
 let hostFingerprint=null, expectedFingerprint=null; // 指紋只放在邀請訊息裡，不進 6 碼代碼
 
 const S={ // 計時狀態（主持端為權威來源；觀看端由訊息更新）
@@ -507,7 +514,8 @@ function extendedSummary(){
   return list.length?"本場累計延長："+list.join("、"):"";
 }
 
-function topicState(){return "limoon/talktimer/v1/"+room+"/state";}
+function topicStateFor(r){return "limoon/talktimer/v1/"+r+"/state";}
+function topicState(){return topicStateFor(room);}
 function topicPresence(){return "limoon/talktimer/v1/"+room+"/presence";}
 function fmt(ms){
   const s=Math.max(0,Math.ceil(ms/1000));
@@ -581,6 +589,7 @@ function render(){
   $("nextLabel").classList.toggle("hidden",!nx);
   const extSum=S.finished?extendedSummary():"";
   const state =
+    roomClosed ? "主持人已離開，房間已關閉" :
     S.finished ? ("本輪結束"+(extSum?" · "+extSum:"")) :
     remain<=0 ? (S.rot&&mode!=="viewer"?"⏰ 時間到，換下一位…":"⏰ 時間到！") :
     S.running ? "計時中…" :
@@ -621,29 +630,36 @@ function render(){
       b.classList.toggle("sel",+b.dataset.sec===S.duration));
     $("btnStartPause").textContent=startPauseLabel(remain);
   }
-  const key=S.endsAt||("paused-"+S.remainMs);
-  // 最後 30 秒提示音：總時長大於 30 秒、計時中自然跨過 30 秒時響一次。
-  // 中途加入/恢復時已低於 30 秒不補響；加秒回到 30 秒以上後，下次跨過會再響。
-  if(S.running&&!S.finished&&S.total>30&&remain>0&&remain<=30000&&
-     prevRemainMs!==null&&prevRemainMs>30000&&prevEndsKey===key&&warnedFor!==key){
-    warnedFor=key;
-    playPrompt();
-  }
-  prevRemainMs=remain;prevEndsKey=key;
-  // 結束提示（每個結束時間點只響一次）；輪流模式主持/單機自動換下一位
-  if(remain<=0&&S.running&&!S.finished&&alertedFor!==key){
-    alertedFor=key;
-    if(S.rot&&mode!=="viewer"){
-      const nxIdx=findNext(S.cur);
-      if(nxIdx>=0)alertAdvance();else alertEnd();
-      const endsKey=S.endsAt;
-      setTimeout(()=>{
-        if(mode==="viewer"||!S.rot||S.finished)return;
-        if(!S.running||S.endsAt!==endsKey||currentRemainMs()>0)return; // 期間被暫停/加秒就取消
-        advance(true);
-      },1200);
-    }else{
-      alertEnd();
+  /* 離開房間（mode 為空）或房間已關閉後，絕不再觸發任何提示音；
+     切到背景時也不響（標記照樣消耗，回到前景不補響遲到的聲音） */
+  if(mode&&!roomClosed){
+    const canAlert=!document.hidden;
+    const key=S.endsAt||("paused-"+S.remainMs);
+    // 最後 30 秒提示音：總時長大於 30 秒、計時中自然跨過 30 秒時響一次。
+    // 中途加入/恢復時已低於 30 秒不補響；加秒回到 30 秒以上後，下次跨過會再響。
+    if(S.running&&!S.finished&&S.total>30&&remain>0&&remain<=30000&&
+       prevRemainMs!==null&&prevRemainMs>30000&&prevEndsKey===key&&warnedFor!==key){
+      warnedFor=key;
+      if(canAlert)playPrompt();
+    }
+    prevRemainMs=remain;prevEndsKey=key;
+    // 結束提示（每個結束時間點只響一次）；輪流模式主持/單機自動換下一位
+    if(remain<=0&&S.running&&!S.finished&&alertedFor!==key){
+      alertedFor=key;
+      if(S.rot&&mode!=="viewer"){
+        if(canAlert){
+          const nxIdx=findNext(S.cur);
+          if(nxIdx>=0)alertAdvance();else alertEnd();
+        }
+        const endsKey=S.endsAt;
+        setTimeout(()=>{
+          if(!mode||mode==="viewer"||roomClosed||!S.rot||S.finished)return;
+          if(!S.running||S.endsAt!==endsKey||currentRemainMs()>0)return; // 期間被暫停/加秒就取消
+          advance(true);
+        },1200);
+      }else if(canAlert){
+        alertEnd();
+      }
     }
   }
 }
@@ -668,7 +684,13 @@ function tone(freq,dur,delay,type,vol){
     o.start(t);o.stop(t+dur+0.05);
   }catch(e){}
 }
-function beep(freq,dur,delay){if(soundOn)tone(freq,dur,delay,"sine",0.25);}
+function beep(freq,dur,delay){if(soundOn&&!document.hidden)tone(freq,dur,delay,"sine",0.25);}
+/* 立刻停掉所有聲音與震動：關閉 AudioContext 會一併取消已排程但還沒播完的音，
+   之後需要聲音時 tone() 會重新建立。離開房間、房間關閉、切到背景時都呼叫 */
+function stopAllSounds(){
+  try{if(navigator.vibrate)navigator.vibrate(0);}catch(e){}
+  if(audioCtx){const ctx=audioCtx;audioCtx=null;try{ctx.close();}catch(e){}}
+}
 /* 鈴/鐘：基頻加泛音，長衰減，聽起來像金屬敲擊 */
 function bellTone(freq,dur,delay,vol){
   tone(freq,dur,delay,"sine",vol);
@@ -677,7 +699,8 @@ function bellTone(freq,dur,delay,vol){
   tone(freq*3.76,dur*0.3,delay,"sine",vol*0.12);
 }
 function playSound(id,kind,force){
-  if(!force&&!soundOn)return;
+  if(document.hidden)return; // 背景不響，連試聽也一樣
+  if(!force&&(!soundOn||!mode||roomClosed))return; // 已離開/房間已關閉：倒數提示一律不播（force 試聽除外）
   if(id==="none")return;
   const end=kind==="end";
   if(id==="soft"){ // 柔和：兩個上行正弦音，不刺耳
@@ -699,15 +722,15 @@ function playSound(id,kind,force){
 }
 function playPrompt(){
   playSound(effPromptSound(),"prompt");
-  if(vibrateOn&&navigator.vibrate)navigator.vibrate(90); // 短震一下，和時間到的長震區分
+  if(vibrateOn&&!document.hidden&&navigator.vibrate)navigator.vibrate(90); // 短震一下，和時間到的長震區分
 }
 function alertEnd(){
   playSound(effEndSound(),"end");
-  if(vibrateOn&&navigator.vibrate)navigator.vibrate([300,120,300,120,500]);
+  if(vibrateOn&&!document.hidden&&navigator.vibrate)navigator.vibrate([300,120,300,120,500]);
 }
 function alertAdvance(){
   playSound(effEndSound(),"end");
-  if(vibrateOn&&navigator.vibrate)navigator.vibrate([250,100,250]);
+  if(vibrateOn&&!document.hidden&&navigator.vibrate)navigator.vibrate([250,100,250]);
 }
 function renderSoundSettings(){
   const locked=soundLocked();
@@ -731,7 +754,26 @@ async function keepAwake(){
     wakeLock.addEventListener("release",()=>{wakeLock=null;});
   }}catch(e){}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mode)keepAwake();});
+/* 切到背景：立刻停聲音與震動，背景期間不響。
+   回到前景：把背景期間錯過的提示標記消耗掉，不補響遲到的聲音；
+   主持人/單機輪流若在背景期間已到時，直接換下一位（不響）並同步給觀看端 */
+function consumeMissedAlerts(){
+  if(!mode||roomClosed)return;
+  const remain=currentRemainMs();
+  const key=S.endsAt||("paused-"+S.remainMs);
+  prevRemainMs=remain;prevEndsKey=key;
+  if(S.running&&S.total>30&&remain<=30000)warnedFor=key;
+  if(S.running&&!S.finished&&remain<=0){
+    alertedFor=key;
+    if(S.rot&&mode!=="viewer")advance(true);
+  }
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){stopAllSounds();return;}
+  if(mode)keepAwake();
+  consumeMissedAlerts();
+  render();
+});
 
 /* ---- 主持人簽章：狀態訊息以 ECDSA 簽署。代碼只有 6 碼好分享，
    觀看端改採先到先鎖定：第一則簽章正確的訊息鎖定主持人公鑰，
@@ -759,6 +801,23 @@ function canonicalState3(m){
   return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,
     promptSound:m.promptSound,endSound:m.endSound});
 }
+/* sig4 簽「房間已關閉」通知：主持人離開/關頁面時送出（retained），
+   觀看端驗證通過才凍結倒數、停聲音；之後才加入的人也會立刻看到已關閉，
+   不會對著舊的 retained 狀態繼續倒數到響。舊版觀看端不認識此訊息會忽略 */
+function canonicalState4(m){
+  return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,closed:true});
+}
+async function verifyClosed(m){
+  if(!m.pub||!m.sig4||!m.hostId)return false;
+  if(lockedPub&&m.pub!==lockedPub)return false; // 不是鎖定的那位主持人，不能關別人的房間
+  try{
+    if(expectedFingerprint&&await fingerprintOf(m.pub)!==expectedFingerprint)return false;
+    const key=await crypto.subtle.importKey("raw",b64decode(m.pub),
+      {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+    return await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
+      b64decode(m.sig4),new TextEncoder().encode(canonicalState4(m)));
+  }catch(e){return false;}
+}
 async function verifyState(m){
   if(!m.pub||!m.sig)return null;
   if(lockedPub&&m.pub!==lockedPub)return null; // 已鎖定主持人公鑰，其他人的訊息忽略
@@ -785,8 +844,22 @@ async function verifyState(m){
 }
 
 /* ---- 同步：主持發布 / 觀看訂閱 ---- */
+/* 建房間時就預先簽好關閉通知：關頁面（pagehide）當下沒時間等非同步簽章，
+   必須能同步立刻送出。這則訊息送出前沒人看得到，送出後房間就結束了，
+   所以觀看端不以 sentAt 新舊擋它（預簽時間可能早於最後一則心跳） */
+async function prepareClosedMessage(){
+  const hid=hostId,kp=hostKeyPair,pub=hostPubB64;
+  if(!kp||!pub)return;
+  const m={v:1,hostId:hid,sentAt:Date.now(),closed:true,pub};
+  try{
+    m.sig4=b64encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+      kp.privateKey,new TextEncoder().encode(canonicalState4(m))));
+    if(mode==="host"&&hostId===hid&&!hostClosedSent)closedMsgStr=JSON.stringify(m);
+  }catch(e){}
+}
 async function publishState(){
-  if(mode!=="host"||!mqtt||!hostKeyPair)return;
+  if(mode!=="host"||!mqtt||!hostKeyPair||hostClosedSent)return;
+  const myRoom=room,myHost=hostId;
   syncSpeakerFromCur();
   const m={
     v:1,hostId,sentAt:Date.now(),
@@ -806,16 +879,42 @@ async function publishState(){
     m.sig3=b64encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
       hostKeyPair.privateKey,new TextEncoder().encode(canonicalState3(m))));
   }catch(e){return;}
-  if(mode==="host"&&mqtt)mqtt.publish(topicState(),JSON.stringify(m),true);
+  /* 簽章期間若已離開/已關房間/已換新房間，這則遲到狀態絕不能再送出，
+     否則會蓋掉關閉通知、讓觀看端復活倒數 */
+  if(mode==="host"&&mqtt&&room===myRoom&&hostId===myHost&&!hostClosedSent)
+    mqtt.publish(topicStateFor(myRoom),JSON.stringify(m),true);
 }
 function applyRemote(payload){
-  // 驗證是非同步的，串行處理避免亂序套用
-  applyChain=applyChain.then(()=>applyRemoteVerified(payload)).catch(()=>{});
+  // 驗證是非同步的，串行處理避免亂序套用；記下當時的房間，離開後遲到的訊息直接丟棄
+  const myRoom=room;
+  applyChain=applyChain.then(()=>applyRemoteVerified(payload,myRoom)).catch(()=>{});
 }
-async function applyRemoteVerified(payload){
+async function applyRemoteVerified(payload,myRoom){
+  if(mode!=="viewer"||room!==myRoom)return;
   let m;try{m=JSON.parse(payload);}catch(e){return;}
   if(!m||m.v!==1)return;
+  if(m.closed===true){
+    // 主持人離開/關頁面：驗證通過就凍結倒數、停聲音與震動、斷開連線，不再響
+    if(roomClosed)return;
+    if(!(await verifyClosed(m)))return;
+    if(mode!=="viewer"||room!==myRoom||roomClosed)return;
+    if(lockedHostId&&m.hostId!==lockedHostId)return;
+    roomClosed=true;lockedHostId=m.hostId;lockedPub=m.pub;
+    S.remainMs=Math.max(0,currentRemainMs());
+    S.running=false;S.endsAt=null;
+    alertedFor=null;warnedFor=null;prevRemainMs=null;prevEndsKey=null;
+    stopAllSounds();
+    clearInterval(presenceTimer);
+    hostPromptSound=null;hostEndSound=null;renderSoundSettings(); // 恢復自己選的聲音
+    $("closedBanner").classList.remove("hidden");
+    setConn(false,"主持人已離開，房間已關閉");
+    if(mqtt){const mm=mqtt;mqtt=null;setTimeout(()=>mm.close(),100);}
+    render();
+    return;
+  }
+  if(roomClosed)return; // 已關閉後忽略遲到的舊狀態，不復活倒數
   const verdict=await verifyState(m);
+  if(mode!=="viewer"||room!==myRoom||roomClosed)return;
   if(!verdict)return; // 簽章不正確（偽造）直接忽略
   if(lockedHostId&&m.hostId!==lockedHostId)return; // 鎖定第一位主持人，忽略其他人亂發
   if(m.sentAt&&m.sentAt<=lastStateSentAt)return; // 多台 broker 重複送達 / 亂序時只收最新
@@ -888,25 +987,81 @@ function enterStage(){
   $("roomCode").textContent=room||"------";
   $("roomLabel").textContent=mode==="host"?"房間代碼（唸給大家輸入，或傳邀請訊息）":"房間代碼";
   $("inviteBox").classList.toggle("hidden",mode!=="host");
+  $("closedBanner").classList.add("hidden");
+  $("btnLeave").textContent=
+    mode==="host"?"🚪 離開並關閉房間":
+    mode==="viewer"?"離開房間":"離開";
   $("stageFoot").textContent=
-    mode==="host"?"你是主持人，只有你能控制計時。請保持此畫面開啟。":
-    mode==="viewer"?"觀看模式：由主持人控制，你的手機會自動同步，提示音也跟主持人選的一致（聲音開關可自己關）。":
+    mode==="host"?"你是主持人，只有你能控制計時。請保持此畫面開啟；離開或關閉頁面會關閉房間，觀看端倒數會停止。":
+    mode==="viewer"?"觀看模式：由主持人控制，你的手機會自動同步，提示音也跟主持人選的一致（聲音開關可自己關）。主持人離開時房間會關閉、倒數停止。":
     "單機模式：只有這台手機顯示。";
   renderSoundSettings();
   keepAwake();render();
 }
+/* 停止計時並清掉提示標記：離開後回到首頁，定時 render 也絕不能再響 */
+function stopTimer(){
+  S.running=false;S.endsAt=null;S.remainMs=S.duration*1000;
+  alertedFor=null;warnedFor=null;prevRemainMs=null;prevEndsKey=null;
+}
 function leave(){
   exitFullscreen();
   $("newGameConfirm").classList.add("hidden");
-  if(mqtt)mqtt.close();mqtt=null;
+  stopAllSounds();
+  stopTimer();
   clearInterval(presenceTimer);clearInterval(heartbeatTimer);
+  const oldMqtt=mqtt,oldRoom=room,wasHost=mode==="host";
+  const closedStr=closedMsgStr,kp=hostKeyPair,pub=hostPubB64,hid=hostId;
+  mqtt=null;
+  if(wasHost&&oldMqtt&&oldRoom&&!hostClosedSent){
+    /* 主持人離開＝關閉房間：先送出簽章的關閉通知（retained），
+       觀看端收到就凍結倒數停聲音，之後加入的人也會看到已關閉。
+       延遲一點再斷線，確保訊息真的送出去 */
+    hostClosedSent=true;
+    if(closedStr){
+      try{oldMqtt.publish(topicStateFor(oldRoom),closedStr,true);}catch(e){}
+      setTimeout(()=>oldMqtt.close(),400);
+    }else if(kp&&pub){
+      // 預簽還沒完成就離開（極少見）：現場簽好再送，送完才斷線
+      const m={v:1,hostId:hid,sentAt:Date.now(),closed:true,pub};
+      crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},kp.privateKey,
+        new TextEncoder().encode(canonicalState4(m)))
+        .then(sig=>{m.sig4=b64encode(sig);
+          try{oldMqtt.publish(topicStateFor(oldRoom),JSON.stringify(m),true);}catch(e){}})
+        .catch(()=>{})
+        .then(()=>setTimeout(()=>oldMqtt.close(),400));
+    }else oldMqtt.close();
+  }else if(oldMqtt)oldMqtt.close();
   mode=null;room=null;lockedHostId=null;clockOffset=0;viewers.clear();
   hostKeyPair=null;hostPubB64=null;lockedPub=null;lastStateSentAt=0;
   hostFingerprint=null;expectedFingerprint=null;dirManual=false;
+  roomClosed=false;hostClosedSent=false;closedMsgStr=null;pageClosing=false;
+  $("closedBanner").classList.add("hidden");
   hostPromptSound=null;hostEndSound=null;renderSoundSettings(); // 離開房間恢復自己選的聲音
   if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}
   $("stage").classList.add("hidden");$("home").classList.remove("hidden");
 }
+/* 關閉頁面/離開頁面（關分頁、返回、App 關閉 WebView）：
+   主持人同步送出關閉通知讓觀看端停倒數；所有模式都停計時、停聲音震動。
+   不主動 close WebSocket，讓瀏覽器在卸載時把已排入的訊息送完 */
+function handlePageHide(){
+  if(pageClosing||!mode)return;
+  pageClosing=true;
+  stopAllSounds();
+  if(mode==="host"&&mqtt&&room&&!hostClosedSent){
+    hostClosedSent=true;
+    if(closedMsgStr){try{mqtt.publish(topicState(),closedMsgStr,true);}catch(e){}}
+  }
+  stopTimer();
+  clearInterval(presenceTimer);clearInterval(heartbeatTimer);
+  if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}
+}
+window.addEventListener("pagehide",handlePageHide);
+window.addEventListener("beforeunload",handlePageHide);
+/* 從 bfcache 回來（按返回回到這一頁）：房間已關閉、計時已停，
+   直接回首頁，不假裝房間還在 */
+window.addEventListener("pageshow",e=>{
+  if(e.persisted&&pageClosing)leave();
+});
 
 /* ---- 輪流計時 ---- */
 function resetTimerForCurrent(autoStart){
@@ -1139,6 +1294,7 @@ function resetForHost(){
 }
 $("btnCreate").onclick=async()=>{
   mode="host";hostId=Math.random().toString(36).slice(2,12);viewers.clear();lastPresenceReplyAt=0;
+  roomClosed=false;hostClosedSent=false;closedMsgStr=null;pageClosing=false;
   try{
     hostKeyPair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
     hostPubB64=b64encode(await crypto.subtle.exportKey("raw",hostKeyPair.publicKey));
@@ -1147,6 +1303,7 @@ $("btnCreate").onclick=async()=>{
   room=Array.from({length:6},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join("");
   resetForHost();
   enterStage();startMqtt();
+  prepareClosedMessage(); // 預簽關閉通知，之後離開/關頁面才能立刻送出
   if(!hostKeyPair)setConn(false,"此瀏覽器不支援安全簽章，無法同步，請換瀏覽器");
   heartbeatTimer=setInterval(publishState,5000); // 心跳：校正觀看端時鐘、保持 retained 最新
 };
@@ -1160,6 +1317,7 @@ $("btnJoin").onclick=()=>{
   const code=raw.replace(/[^A-Za-z0-9]/g,"").toUpperCase();
   if(code.length!==6){const el=$("joinCode");el.focus();el.style.borderColor="var(--danger)";el.value="";el.placeholder="請輸入 6 碼代碼";setTimeout(()=>{el.style.borderColor="";el.placeholder="ABC123";},2000);return;}
   mode="viewer";room=code;lockedHostId=null;lockedPub=null;clockOffset=0;lastStateSentAt=0;
+  roomClosed=false;hostClosedSent=false;closedMsgStr=null;pageClosing=false;
   hostPromptSound=null;hostEndSound=null; // 等主持人同步聲音過來才鎖定
   S.running=false;S.endsAt=null;S.remainMs=S.duration*1000;
   S.rot=false;S.finished=false;S.players=[];S.cur=0;
@@ -1168,6 +1326,7 @@ $("btnJoin").onclick=()=>{
 };
 $("btnSolo").onclick=()=>{
   mode="solo";room=null;
+  roomClosed=false;hostClosedSent=false;closedMsgStr=null;pageClosing=false;
   resetForHost();
   enterStage();
 };
