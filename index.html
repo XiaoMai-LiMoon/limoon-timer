@@ -431,8 +431,8 @@ function loadSoundChoice(key,fallback){
   catch(e){return fallback;}
 }
 function saveSoundChoice(key,val){try{localStorage.setItem(key,val);}catch(e){}}
-let promptSound=loadSoundChoice("limoon-timer-prompt-sound","soft");
-let endSound=loadSoundChoice("limoon-timer-end-sound","beep");
+let promptSound=loadSoundChoice("limoon-timer-prompt-sound","bell"); // 預設：最後 30 秒鈴聲
+let endSound=loadSoundChoice("limoon-timer-end-sound","beep"); // 預設：時間到嗶聲
 let warnedFor=null, prevRemainMs=null, prevEndsKey=null; // 最後 30 秒提示：只在自然跨過 30 秒時響一次
 let rosterCache="", viewerRosterCache="";
 
