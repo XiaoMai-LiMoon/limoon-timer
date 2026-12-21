@@ -599,7 +599,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.2 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.3 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1509,12 +1509,11 @@ box.appendChild(head);
 var block2 = document.createElement("section");
 block2.className = "dayblock";
 var h2 = document.createElement("h3");
-h2.textContent = "備註";
+h2.textContent = displayName(seatF) + "備註";
 block2.appendChild(h2);
-block2.appendChild(makeDayEvent());
 block2.appendChild(makeEntry(seatF, false));
 box.appendChild(block2);
-if (!(pf.note || "").trim() && !memoText()){
+if (!(pf.note || "").trim()){
 var emptyF = document.createElement("div");
 emptyF.className = "empty-state";
 emptyF.textContent = displayName(seatF) + "還沒有任何紀錄。";
