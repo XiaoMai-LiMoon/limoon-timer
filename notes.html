@@ -336,6 +336,14 @@ line-height:1.6;margin-bottom:14px;
 }
 .dialog .row.wrap-row{flex-wrap:wrap}
 .dialog .row.wrap-row .btn{flex:1 1 40%}
+.tpl-list{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+.tpl-item{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:10px 12px}
+.tpl-item .tpl-name{font-weight:900;margin-bottom:2px}
+.tpl-item .tpl-desc{color:var(--muted);font-size:.85rem;line-height:1.55;margin-bottom:8px;white-space:pre-wrap;word-break:break-word}
+.tpl-item .tpl-btns{display:flex;gap:7px;flex-wrap:wrap}
+.tpl-item .tpl-btns .btn{min-height:38px;padding:0 12px;font-size:.9rem}
+.tpl-sec{font-weight:900;margin:16px 0 8px}
+.tpl-empty{color:var(--muted);font-size:.88rem;line-height:1.6}
 .dialog .row .btn.link-btn{
 display:inline-flex;align-items:center;justify-content:center;
 text-decoration:none;text-align:center;
@@ -367,6 +375,8 @@ text-decoration:none;text-align:center;
 <button class="stepbtn" id="countPlus" aria-label="增加人數">＋</button>
 </div>
 <span class="hint">1～15 人・點座位記錄</span>
+<span class="spacer"></span>
+<button class="btn" id="templateBtn">初始模板</button>
 </div>
 
 <details class="dayevent-panel" id="dayEventPanel">
@@ -529,9 +539,35 @@ text-decoration:none;text-align:center;
 <div class="dialog">
 <h2 id="dlgTitle">確定要開新局嗎？</h2>
 <p>目前所有玩家的身份猜測、紀錄和備註都會被清除，無法復原。還沒保存的話，建議先取消並複製或下載紀錄。</p>
-<div class="row">
+<div class="row wrap-row">
 <button class="btn" id="dlgCancel">取消</button>
-<button class="btn danger" id="dlgConfirm">清除，開新局</button>
+<button class="btn" id="dlgTemplate">選模板開新局</button>
+<button class="btn danger" id="dlgConfirm">空白，開新局</button>
+</div>
+</div>
+</div>
+
+<div class="scrim" id="templateScrim" role="dialog" aria-modal="true" aria-labelledby="tplDlgTitle">
+<div class="dialog wide">
+<h2 id="tplDlgTitle">初始模板</h2>
+<p>套用模板會清除目前所有玩家的身份猜測和狀態，備註換成模板內容，無法復原。還沒保存的話，建議先取消並複製或下載紀錄。模板只存在這台裝置，不影響其他人。</p>
+<div class="tpl-sec">內建模板</div>
+<div class="tpl-list" id="builtinTplList"></div>
+<div class="tpl-sec">我的模板</div>
+<div class="tpl-list" id="customTplList"></div>
+<div class="tpl-sec">儲存目前內容為模板</div>
+<div class="addrow">
+<input type="text" id="tplNameInput" placeholder="模板名稱，例如：我的標準版" autocomplete="off" maxlength="30" aria-label="模板名稱">
+<button class="btn primary" id="tplSaveBtn">儲存為模板</button>
+</div>
+<p class="addhint">同名模板會直接覆蓋更新。存好後點「套用」就能直接用，不用每次重打。</p>
+<div class="tpl-sec">匯入模板</div>
+<div class="addrow">
+<input type="file" id="tplImportInput" accept=".json,application/json" aria-label="上傳模板檔">
+</div>
+<p class="addhint">上傳之前下載的模板檔（.json），會加入「我的模板」，再點「套用」使用。</p>
+<div class="row" style="margin-top:18px">
+<button class="btn" id="tplDlgClose">關閉</button>
 </div>
 </div>
 </div>
@@ -1792,6 +1828,188 @@ $("scrim").classList.remove("on");
 setView(false);
 renderAll();
 toast("新的一局開始了");
+});
+
+/* ── 初始模板 ──
+   內建乾淨模板給需要的人自行選用；自訂模板只存在這台裝置。
+   套用會清除身份/狀態，備註換成模板內容。 */
+var TEMPLATES_KEY = "limoon-werewolf-templates-v1";
+var BUILTIN_TEMPLATES = [
+{ name:"標準模板", builtin:true,
+  memo:"警上環節\n\n票型\n\n第一天\n\n票型\n\n第二天\n\n票型\n\n第三天\n\n票型",
+  playerNote:"第一天\n\n第二天\n\n第三天\n\n第四天" },
+{ name:"空白模板", builtin:true, memo:"", playerNote:"" }
+];
+var customTemplates = [];
+function sanitizeTemplate(data){
+if (!data || typeof data!== "object") return null;
+var name = typeof data.name=== "string"? data.name.trim().slice(0, 30): "";
+if (!name) return null;
+var tpl = { name:name,
+memo: typeof data.memo=== "string"? data.memo.slice(0, 20000): "" };
+if (Array.isArray(data.playerNotes)){
+tpl.playerNotes = data.playerNotes.slice(0, MAX_PLAYERS).map(function(n){
+return typeof n=== "string"? n.slice(0, 5000): "";
+});
+} else {
+tpl.playerNote = typeof data.playerNote=== "string"? data.playerNote.slice(0, 5000): "";
+}
+if (typeof data.count=== "number" && data.count>=1 && data.count<=MAX_PLAYERS)
+tpl.count = Math.floor(data.count);
+return tpl;
+}
+function loadTemplates(){
+try {
+var raw = window.localStorage.getItem(TEMPLATES_KEY);
+if (!raw) return;
+var data = JSON.parse(raw);
+if (!Array.isArray(data)) return;
+customTemplates = data.map(sanitizeTemplate).filter(function(t){ return !!t;});
+} catch(e){ customTemplates = [];}
+}
+function saveTemplates(){
+try { window.localStorage.setItem(TEMPLATES_KEY, JSON.stringify(customTemplates));}
+catch(e){ toast("模板存不進這台裝置的儲存空間，本次開啟內仍可使用");}
+}
+loadTemplates();
+
+function applyTemplate(tpl){
+var count = tpl.count || state.count;
+state = { count:count, selected:1, players:freshPlayers(), memo:tpl.memo || ""};
+for (var seat=1; seat<=count; seat++){
+var note = tpl.playerNotes? (tpl.playerNotes[seat-1] || ""): (tpl.playerNote || "");
+state.players[seat-1].note = note;
+}
+overviewFilter = 0;
+$("dayEventPanel").open = !!tpl.memo;
+$("templateScrim").classList.remove("on");
+$("scrim").classList.remove("on");
+setView(false);
+renderAll();
+toast("已套用模板「" + tpl.name + "」，新的一局開始了");
+}
+function downloadTemplate(tpl){
+var data = { type:"limoon-werewolf-template", version:1, name:tpl.name,
+memo:tpl.memo || "" };
+if (tpl.playerNotes) data.playerNotes = tpl.playerNotes;
+else data.playerNote = tpl.playerNote || "";
+if (tpl.count) data.count = tpl.count;
+var text = JSON.stringify(data, null, 2);
+var filename = tpl.name.replace(/[\\/:*?"<>|]/g, "_") + ".json";
+var blob = new Blob([text], { type:"application/json;charset=utf-8"});
+var url = URL.createObjectURL(blob);
+var a = document.createElement("a");
+a.href = url; a.download = filename; a.rel = "noopener";
+a.style.display = "none";
+document.body.appendChild(a);
+a.click();
+setTimeout(function(){
+if (a.parentNode) a.parentNode.removeChild(a);
+URL.revokeObjectURL(url);
+}, 10000);
+toast("已開始下載模板「" + filename + "」，請看瀏覽器的下載清單或「下載」資料夾");
+}
+function tplDesc(tpl){
+var parts = [];
+parts.push(tpl.memo? "備註：" + tpl.memo.split("\n").filter(Boolean).join("／"): "備註：空白");
+var pn = tpl.playerNotes? tpl.playerNotes.filter(Boolean)[0]: tpl.playerNote;
+parts.push(pn? "玩家備註：" + pn.split("\n").filter(Boolean).join("／"): "玩家備註：空白");
+if (tpl.count) parts.push(tpl.count + " 人");
+return parts.join("\n");
+}
+function renderTemplateList(){
+function build(box, list, isCustom){
+box.innerHTML = "";
+if (!list.length){
+var empty = document.createElement("div");
+empty.className = "tpl-empty";
+empty.textContent = "還沒有自訂模板。在下方把目前內容儲存為模板，或匯入模板檔。";
+box.appendChild(empty);
+return;
+}
+list.forEach(function(tpl, idx){
+var item = document.createElement("div"); item.className = "tpl-item";
+var name = document.createElement("div"); name.className = "tpl-name";
+name.textContent = tpl.name;
+var desc = document.createElement("div"); desc.className = "tpl-desc";
+desc.textContent = tplDesc(tpl);
+var btns = document.createElement("div"); btns.className = "tpl-btns";
+var applyBtn = document.createElement("button");
+applyBtn.className = "btn primary"; applyBtn.textContent = "套用";
+applyBtn.addEventListener("click", function(){ applyTemplate(tpl);});
+var dlBtn = document.createElement("button");
+dlBtn.className = "btn"; dlBtn.textContent = "下載";
+dlBtn.addEventListener("click", function(){ downloadTemplate(tpl);});
+btns.appendChild(applyBtn); btns.appendChild(dlBtn);
+if (isCustom){
+var delBtn = document.createElement("button");
+delBtn.className = "btn danger"; delBtn.textContent = "刪除";
+delBtn.addEventListener("click", function(){
+customTemplates.splice(idx, 1);
+saveTemplates(); renderTemplateList();
+toast("已刪除模板「" + tpl.name + "」");
+});
+btns.appendChild(delBtn);
+}
+item.appendChild(name); item.appendChild(desc); item.appendChild(btns);
+box.appendChild(item);
+});
+}
+build($("builtinTplList"), BUILTIN_TEMPLATES, false);
+build($("customTplList"), customTemplates, true);
+}
+function openTemplateDialog(){
+renderTemplateList();
+$("templateScrim").classList.add("on");
+}
+$("templateBtn").addEventListener("click", openTemplateDialog);
+$("dlgTemplate").addEventListener("click", function(){
+$("scrim").classList.remove("on");
+openTemplateDialog();
+});
+$("tplDlgClose").addEventListener("click", function(){
+$("templateScrim").classList.remove("on");
+});
+$("templateScrim").addEventListener("click", function(e){
+if (e.target === $("templateScrim")) $("templateScrim").classList.remove("on");
+});
+$("tplSaveBtn").addEventListener("click", function(){
+var name = $("tplNameInput").value.trim().slice(0, 30) || "我的模板";
+var notes = [];
+for (var seat=1; seat<=state.count; seat++) notes.push(state.players[seat-1].note || "");
+var tpl = { name:name, memo:state.memo || "", playerNotes:notes, count:state.count };
+var existing = -1;
+for (var i=0;i<customTemplates.length;i++)
+if (customTemplates[i].name===name) existing = i;
+if (existing>=0) customTemplates[existing] = tpl;
+else customTemplates.push(tpl);
+saveTemplates(); renderTemplateList();
+$("tplNameInput").value = "";
+toast(existing>=0? "已更新模板「" + name + "」": "已儲存模板「" + name + "」，之後點「套用」就能用");
+});
+$("tplImportInput").addEventListener("change", function(e){
+var file = e.target.files && e.target.files[0];
+e.target.value = "";
+if (!file) return;
+var reader = new FileReader();
+reader.onload = function(){
+try {
+var data = JSON.parse(String(reader.result || ""));
+var tpl = sanitizeTemplate(data);
+if (!tpl) throw new Error("bad template");
+var existing = -1;
+for (var i=0;i<customTemplates.length;i++)
+if (customTemplates[i].name===tpl.name) existing = i;
+if (existing>=0) customTemplates[existing] = tpl;
+else customTemplates.push(tpl);
+saveTemplates(); renderTemplateList();
+toast("已匯入模板「" + tpl.name + "」，點「套用」就能用");
+} catch(err){
+toast("匯入失敗：這不是有效的模板檔，請上傳之前下載的 .json 模板");
+}
+};
+reader.onerror = function(){ toast("匯入失敗：檔案讀不到，請再試一次");};
+reader.readAsText(file);
 });
 
 buildIdentityChips();
