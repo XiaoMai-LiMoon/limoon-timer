@@ -208,6 +208,16 @@ border-radius:50%;border:1.5px solid var(--surface);background:var(--wolf);color
 font-size:.72rem;font-weight:900;line-height:1;padding:0;
 display:inline-flex;align-items:center;justify-content:center;z-index:2;
 }
+.chipwrap.editing-wrap{align-items:center;gap:2px;background:var(--surface2);border:1px dashed var(--line);border-radius:999px;padding:2px}
+.chipwrap.dragging{opacity:.45;pointer-events:none}
+.drag-handle,.move-btn{
+width:26px;height:26px;min-height:26px;border-radius:50%;border:0;background:transparent;
+color:var(--muted);font-size:.8rem;font-weight:900;line-height:1;padding:0;
+display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.drag-handle{cursor:grab;touch-action:none;font-size:1rem}
+.drag-handle:active{cursor:grabbing}
+.move-btn:disabled{opacity:.25;cursor:default}
 .addbox{margin-top:7px}
 .addbox summary{
 cursor:pointer;list-style:none;color:var(--accent-ink);
@@ -428,7 +438,7 @@ text-decoration:none;text-align:center;
 </div>
 <div class="chips" id="identityChips"></div>
 <div class="editbar" id="identityEditBar">
-<span class="hint">點標籤改文字和顏色，點 × 刪除（預設也能刪）。刪掉的標籤若已套用在玩家身上，會改回未標記，發言紀錄保留。</span>
+<span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整標籤順序，順序會存在這台裝置。點標籤改文字和顏色，點 × 刪除（預設也能刪）。刪掉的標籤若已套用在玩家身上，會改回未標記，發言紀錄保留。</span>
 <button class="btn" id="identityRestoreBtn">恢復預設</button>
 </div>
 <div class="editform" id="identityEditForm">
@@ -749,7 +759,7 @@ empty.textContent = "目前沒有身份標籤。按「編輯標籤」裡的「�
 box.appendChild(empty);
 return;
 }
-identities.forEach(function(idn){
+identities.forEach(function(idn, idx){
 var b = document.createElement("button");
 b.className = "chip " + idn.color + (editingIdentityKey===idn.key? " being-edited": "");
 b.textContent = idn.label;
@@ -763,14 +773,90 @@ renderSeats(); renderEditor();
 });
 if (!identityEditMode){ box.appendChild(b); return;}
 var wrap = document.createElement("span");
-wrap.className = "chipwrap";
+wrap.className = "chipwrap editing-wrap";
+wrap.dataset.key = idn.key;
+var handle = document.createElement("button");
+handle.className = "drag-handle";
+handle.textContent = "⠿";
+handle.setAttribute("aria-label", "拖曳調整標籤「" + idn.label + "」的順序");
+attachIdentityDrag(handle, wrap, box);
+var prev = document.createElement("button");
+prev.className = "move-btn";
+prev.textContent = "◀";
+prev.disabled = idx===0;
+prev.setAttribute("aria-label", "把標籤「" + idn.label + "」往前移");
+prev.addEventListener("click", function(){ moveIdentity(idn.key, -1);});
+var next = document.createElement("button");
+next.className = "move-btn";
+next.textContent = "▶";
+next.disabled = idx===identities.length-1;
+next.setAttribute("aria-label", "把標籤「" + idn.label + "」往後移");
+next.addEventListener("click", function(){ moveIdentity(idn.key, 1);});
 var del = document.createElement("button");
 del.className = "chipdel";
 del.textContent = "×";
 del.setAttribute("aria-label", "刪除身份標籤「" + idn.label + "」");
 del.addEventListener("click", function(){ deleteIdentity(idn.key);});
-wrap.appendChild(b); wrap.appendChild(del);
+wrap.appendChild(handle); wrap.appendChild(prev); wrap.appendChild(b);
+wrap.appendChild(next); wrap.appendChild(del);
 box.appendChild(wrap);
+});
+}
+
+/* 標籤自由排序：拖曳或左右移，順序存本機（identities 陣列順序即顯示順序） */
+function moveIdentity(key, dir){
+var idx = -1;
+identities.forEach(function(c, i){ if (c.key===key) idx = i;});
+var to = idx + dir;
+if (idx < 0 || to < 0 || to >= identities.length) return;
+var tmp = identities[idx];
+identities[idx] = identities[to];
+identities[to] = tmp;
+saveSettings();
+buildIdentityChips();
+toast("已把標籤「" + tmp.label + "」" + (dir < 0? "往前移": "往後移") + "，順序已存在這台裝置");
+}
+function applyIdentityOrderFromDom(box){
+var order = [];
+Array.prototype.forEach.call(box.querySelectorAll(".chipwrap[data-key]"), function(w){
+order.push(w.dataset.key);
+});
+if (order.length!== identities.length) return false;
+var byKey = {};
+identities.forEach(function(c){ byKey[c.key] = c;});
+var changed = order.some(function(k, i){ return identities[i].key!== k;});
+if (!changed) return false;
+identities = order.map(function(k){ return byKey[k];});
+saveSettings();
+return true;
+}
+function attachIdentityDrag(handle, wrap, box){
+handle.addEventListener("pointerdown", function(e){
+e.preventDefault();
+try { handle.setPointerCapture(e.pointerId);} catch(err){}
+wrap.classList.add("dragging");
+function onMove(ev){
+var el = document.elementFromPoint(ev.clientX, ev.clientY);
+var target = el && el.closest? el.closest(".chipwrap[data-key]"): null;
+if (!target || target===wrap || target.parentNode!== box) return;
+var r = target.getBoundingClientRect();
+var after = ev.clientY > r.top + r.height/2
+|| (ev.clientY >= r.top && ev.clientY <= r.bottom && ev.clientX > r.left + r.width/2);
+box.insertBefore(wrap, after? target.nextSibling: target);
+}
+function onUp(){
+handle.removeEventListener("pointermove", onMove);
+handle.removeEventListener("pointerup", onUp);
+handle.removeEventListener("pointercancel", onUp);
+wrap.classList.remove("dragging");
+if (applyIdentityOrderFromDom(box)){
+buildIdentityChips();
+toast("標籤順序已調整，存在這台裝置");
+}
+}
+handle.addEventListener("pointermove", onMove);
+handle.addEventListener("pointerup", onUp);
+handle.addEventListener("pointercancel", onUp);
 });
 }
 
@@ -835,17 +921,12 @@ toast(oldLabel===label? "已更新標籤「" + label + "」"
 }
 
 function restoreDefaultIdentities(){
+/* 補回缺的預設標籤，但保留使用者自己排好的順序，補回的接在後面可再拖 */
 var missing = 0;
-var result = [];
+var result = identities.slice();
 DEFAULT_IDENTITIES.forEach(function(d){
-var found = null;
-identities.forEach(function(c){ if (c.key===d.key) found = c;});
-if (found){ result.push(found);}
-else { missing++; result.push({ key:d.key, label:d.label, color:d.color});}
-});
-identities.forEach(function(c){
-var isDefault = DEFAULT_IDENTITIES.some(function(d){ return d.key===c.key;});
-if (!isDefault) result.push(c); /* 自己新增的標籤保留 */
+var found = identities.some(function(c){ return c.key===d.key;});
+if (!found){ missing++; result.push({ key:d.key, label:d.label, color:d.color});}
 });
 if (!missing){ toast("預設標籤已經都在了，沒有需要補回的"); return;}
 identities = result;
