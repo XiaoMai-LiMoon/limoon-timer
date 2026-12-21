@@ -563,9 +563,9 @@ text-decoration:none;text-align:center;
 <p class="addhint">同名模板會直接覆蓋更新。存好後點「套用」就能直接用，不用每次重打。</p>
 <div class="tpl-sec">匯入模板</div>
 <div class="addrow">
-<input type="file" id="tplImportInput" accept=".json,application/json" aria-label="上傳模板檔">
+<input type="file" id="tplImportInput" accept=".txt,.json,text/plain,application/json" aria-label="上傳模板檔">
 </div>
-<p class="addhint">上傳之前下載的模板檔（.json），會加入「我的模板」，再點「套用」使用。</p>
+<p class="addhint">上傳模板文字檔（.txt），會加入「我的模板」，再點「套用」使用。下載的模板就是純文字，用記事本打開就能自己改；自己打一份也可以，格式：第一行「模板名稱：xxx」，接著「【備註】」下面寫備註內容，「【玩家備註】」下面寫每位玩家共用的備註（想分號碼寫就用「【1號備註】」「【2號備註】」…）。舊版 .json 模板也能匯入。</p>
 <div class="row" style="margin-top:18px">
 <button class="btn" id="tplDlgClose">關閉</button>
 </div>
@@ -1888,15 +1888,78 @@ setView(false);
 renderAll();
 toast("已套用模板「" + tpl.name + "」，新的一局開始了");
 }
+function templateToText(tpl){
+var lines = [];
+lines.push("# 狼人殺紀錄版 初始模板（純文字，用記事本就能編輯）");
+lines.push("# 改完存檔後，在「初始模板 → 匯入模板」上傳這個 .txt 就能用。");
+lines.push("# 「模板名稱：」後面是模板名字；「人數：」可留空或刪掉。");
+lines.push("# 【備註】下面是備註欄內容；【玩家備註】下面是每位玩家共用的備註。");
+lines.push("# 想每個號碼不同，就把【玩家備註】換成【1號備註】【2號備註】…分開寫。");
+lines.push("");
+lines.push("模板名稱：" + tpl.name);
+if (tpl.count) lines.push("人數：" + tpl.count);
+lines.push("");
+lines.push("【備註】");
+lines.push(tpl.memo || "");
+lines.push("");
+var notes = tpl.playerNotes || null;
+var allSame = !notes || notes.every(function(n){ return n === notes[0];});
+if (allSame){
+lines.push("【玩家備註】");
+lines.push(notes? (notes[0] || ""): (tpl.playerNote || ""));
+} else {
+notes.forEach(function(n, i){
+lines.push("【" + (i+1) + "號備註】");
+lines.push(n || "");
+lines.push("");
+});
+}
+return lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
+}
+function parseTemplateText(text, fallbackName){
+var raw = String(text || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+var trimmed = raw.trim();
+if (!trimmed) return null;
+if (trimmed.charAt(0) === "{"){
+try { return sanitizeTemplate(JSON.parse(trimmed)); } catch(e){ return null; }
+}
+var name = "", count = 0, memoLines = [], playerLines = [], seatNotes = {};
+var section = null, sawSection = false;
+raw.split("\n").forEach(function(line){
+var t = line.trim();
+if (!sawSection && !section && t.charAt(0) === "#") return;
+var m;
+if (!sawSection && (m = t.match(/^模板名稱\s*[:：]\s*(.+)$/))){ name = m[1].trim(); return; }
+if (!sawSection && (m = t.match(/^人數\s*[:：]\s*(\d+)\s*人?$/))){ count = parseInt(m[1], 10); return; }
+if (t === "【備註】" || t === "[備註]"){ section = "memo"; sawSection = true; return; }
+if (t === "【玩家備註】" || t === "[玩家備註]"){ section = "player"; sawSection = true; return; }
+if ((m = t.match(/^[【\[](\d+)\s*號備註[】\]]$/))){ section = "seat" + m[1]; sawSection = true; return; }
+if (section === "memo") memoLines.push(line);
+else if (section === "player") playerLines.push(line);
+else if (section && section.indexOf("seat") === 0){
+var seat = section.slice(4);
+(seatNotes[seat] = seatNotes[seat] || []).push(line);
+} else if (t) memoLines.push(line);
+});
+function clean(lines){ return lines.join("\n").replace(/^\n+|\n+$/g, ""); }
+var data = { name: name || fallbackName || "匯入的模板", memo: clean(memoLines) };
+var seats = Object.keys(seatNotes);
+if (seats.length){
+var maxSeat = Math.max.apply(null, seats.map(Number));
+var arr = [];
+for (var i=1;i<=maxSeat;i++) arr.push(clean(seatNotes[String(i)] || []));
+data.playerNotes = arr;
+if (!count) count = maxSeat;
+} else {
+data.playerNote = clean(playerLines);
+}
+if (count) data.count = count;
+return sanitizeTemplate(data);
+}
 function downloadTemplate(tpl){
-var data = { type:"limoon-werewolf-template", version:1, name:tpl.name,
-memo:tpl.memo || "" };
-if (tpl.playerNotes) data.playerNotes = tpl.playerNotes;
-else data.playerNote = tpl.playerNote || "";
-if (tpl.count) data.count = tpl.count;
-var text = JSON.stringify(data, null, 2);
-var filename = tpl.name.replace(/[\\/:*?"<>|]/g, "_") + ".json";
-var blob = new Blob([text], { type:"application/json;charset=utf-8"});
+var text = templateToText(tpl);
+var filename = tpl.name.replace(/[\\/:*?"<>|]/g, "_") + ".txt";
+var blob = new Blob([text], { type:"text/plain;charset=utf-8"});
 var url = URL.createObjectURL(blob);
 var a = document.createElement("a");
 a.href = url; a.download = filename; a.rel = "noopener";
@@ -1994,8 +2057,8 @@ if (!file) return;
 var reader = new FileReader();
 reader.onload = function(){
 try {
-var data = JSON.parse(String(reader.result || ""));
-var tpl = sanitizeTemplate(data);
+var fallbackName = file.name.replace(/\.(txt|json)$/i, "").trim().slice(0, 30);
+var tpl = parseTemplateText(String(reader.result || ""), fallbackName);
 if (!tpl) throw new Error("bad template");
 var existing = -1;
 for (var i=0;i<customTemplates.length;i++)
@@ -2005,7 +2068,7 @@ else customTemplates.push(tpl);
 saveTemplates(); renderTemplateList();
 toast("已匯入模板「" + tpl.name + "」，點「套用」就能用");
 } catch(err){
-toast("匯入失敗：這不是有效的模板檔，請上傳之前下載的 .json 模板");
+toast("匯入失敗：檔案是空的或讀不懂，請上傳 .txt 模板文字檔（舊版 .json 也可以）");
 }
 };
 reader.onerror = function(){ toast("匯入失敗：檔案讀不到，請再試一次");};
