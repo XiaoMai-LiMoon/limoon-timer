@@ -107,7 +107,7 @@ padding:0 14px;font-weight:700;
 .editor{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px)}
 }
 
-/* ── 當天事件（可收合） ────────────────────────── */
+/* ── 備註（可收合） ────────────────────────── */
 .dayevent-panel{
 background:var(--surface);border:1px solid var(--line);border-radius:14px;
 margin-bottom:12px;overflow:hidden;
@@ -338,10 +338,7 @@ text-decoration:none;text-align:center;
 <header class="topbar">
 <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
 <div class="daybox">
-<button class="stepbtn" id="dayPrev" aria-label="上一天">‹</button>
-<div class="daylabel" id="dayLabel">第 1 天</div>
-<button class="stepbtn" id="dayNext" aria-label="下一天">›</button>
-<button class="addday" id="dayAdd" aria-label="新增新的一天">＋新一天</button>
+<div class="daylabel">備註模式</div>
 </div>
 <div class="spacer"></div>
 <nav class="tabs" role="tablist" aria-label="檢視方式">
@@ -365,12 +362,12 @@ text-decoration:none;text-align:center;
 <details class="dayevent-panel" id="dayEventPanel">
 <summary>
 <span class="ev-dot" aria-hidden="true"></span>
-<span class="ev-title" id="dayEventTitle">第 1 天事件</span>
-<span class="ev-status" id="dayEventStatus">點開記錄這天發生什麼事</span>
+<span class="ev-title" id="dayEventTitle">備註</span>
+<span class="ev-status" id="dayEventStatus">點開記錄備註</span>
 <span class="ev-chev" aria-hidden="true">▾</span>
 </summary>
 <div class="ev-body">
-<textarea id="dayEventInput" placeholder="例如：3 號被刀、警長給 5 號、7 號被票出局…" aria-label="當天事件紀錄"></textarea>
+<textarea id="dayEventInput" placeholder="例如：3 號被刀、警長給 5 號、7 號被票出局…" aria-label="備註紀錄"></textarea>
 <div class="ev-quick quick">
 <div class="field-head">
 <span class="field-title">快速插入</span>
@@ -378,24 +375,24 @@ text-decoration:none;text-align:center;
 </div>
 <div class="chips" id="eventQuickChips"></div>
 <div class="editbar" id="eventQuickEditBar">
-<span class="hint">點詞語改文字，點 × 刪除（預設也能刪）。已插入事件裡的文字不會跟著改。</span>
+<span class="hint">點詞語改文字，點 × 刪除（預設也能刪）。已插入備註裡的文字不會跟著改。</span>
 <button class="btn" id="eventQuickRestoreBtn">恢復預設</button>
 </div>
 <div class="editform" id="eventQuickEditForm">
-<div class="ef-title">修改事件快速詞語</div>
+<div class="ef-title">修改備註快速詞語</div>
 <div class="addrow">
-<input type="text" id="editEventQuickInput" autocomplete="off" maxlength="20" aria-label="修改事件快速插入詞語">
+<input type="text" id="editEventQuickInput" autocomplete="off" maxlength="20" aria-label="修改備註快速插入詞語">
 <button class="btn primary" id="saveEventQuickEditBtn">儲存</button>
 <button class="btn" id="cancelEventQuickEditBtn">取消</button>
 </div>
 </div>
 <details class="addbox">
-<summary>＋ 新增事件快速詞語</summary>
+<summary>＋ 新增備註快速詞語</summary>
 <div class="addrow">
-<input type="text" id="customEventQuickInput" placeholder="詞語，例如：警徽撕掉" autocomplete="off" maxlength="20" aria-label="新增事件快速插入詞語">
+<input type="text" id="customEventQuickInput" placeholder="詞語，例如：警徽撕掉" autocomplete="off" maxlength="20" aria-label="新增備註快速插入詞語">
 <button class="btn" id="addEventQuickBtn">＋ 新增</button>
 </div>
-<p class="addhint">這裡的詞語只插入「當天事件」，和每位玩家發言的快速插入分開。修改只存在這台裝置，不影響其他人。</p>
+<p class="addhint">這裡的詞語只插入「備註」，和每位玩家紀錄的快速插入分開。修改只存在這台裝置，不影響其他人。</p>
 </details>
 </div>
 </div>
@@ -405,7 +402,7 @@ text-decoration:none;text-align:center;
 <section aria-label="座位">
 <div class="seats" id="seats"></div>
 <div class="legend">
-<span><span class="dot"></span>今天已記錄發言</span>
+<span><span class="dot"></span>已記錄備註</span>
 <span>出局的玩家號碼會劃線</span>
 </div>
 </section>
@@ -413,7 +410,7 @@ text-decoration:none;text-align:center;
 <section class="editor" aria-label="玩家紀錄">
 <div class="editor-head">
 <h2 id="editorTitle">1 號玩家</h2>
-<p class="sub" id="editorSub">第 1 天發言</p>
+<p class="sub" id="editorSub">備註</p>
 </div>
 
 <div class="field">
@@ -468,7 +465,7 @@ text-decoration:none;text-align:center;
 
 <div class="field">
 <label for="noteInput" id="noteLabel">發言紀錄</label>
-<textarea id="noteInput" placeholder="把這位玩家今天說的重點記下來…"></textarea>
+<textarea id="noteInput" placeholder="把這位玩家說的重點記下來…"></textarea>
 </div>
 
 <div class="field quick">
@@ -521,7 +518,7 @@ text-decoration:none;text-align:center;
 <div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
 <div class="dialog">
 <h2 id="dlgTitle">確定要開新局嗎？</h2>
-<p>目前所有玩家的身份猜測、發言紀錄和當天事件都會被清除，無法復原。還沒保存的話，建議先取消並複製或下載紀錄。</p>
+<p>目前所有玩家的身份猜測、紀錄和備註都會被清除，無法復原。還沒保存的話，建議先取消並複製或下載紀錄。</p>
 <div class="row">
 <button class="btn" id="dlgCancel">取消</button>
 <button class="btn danger" id="dlgConfirm">清除，開新局</button>
@@ -573,7 +570,7 @@ var DEFAULT_IDENTITIES = [
 ];
 /* 預設只放使用者指定的詞，不要自行增減；其他詞由玩家自己新增 */
 var DEFAULT_QUICK = ["跳預言家","查殺","金水","銀水","警徽流","自爆","遺言","踩","保"];
-/* 事件快速詞與玩家發言快速詞分開，預設只保留使用者指定的四個 */
+/* 備註快速詞與玩家紀錄快速詞分開，預設只保留使用者指定的四個 */
 var DEFAULT_EVENT_QUICK = ["警上","警下","投給","拿警徽"];
 var MOVED_TO_EVENT = ["警上","警下","投給","拿警徽"];
 /* 舊版擅自加進預設的詞：開啟時從已存清單清掉一次（見 loadSettings 的一次性清理），
@@ -624,7 +621,7 @@ var seenWords = {}, words = [];
 data.quickWords.forEach(function(w){
 if (typeof w!== "string") return;
 var word = w.trim().slice(0, 20);
-/* 一次性清理：警上／警下／投給／拿警徽已移到當天事件，
+/* 一次性清理：警上／警下／投給／拿警徽已移到備註，
    加上舊版擅自加的玩家預設詞，都從已存清單拿掉；自訂詞保留 */
 if (!word || seenWords[word]) return;
 if (needCleanup && (MOVED_TO_EVENT.indexOf(word)!== -1
@@ -639,7 +636,7 @@ data.eventQuickWords.forEach(function(w){
 if (typeof w!== "string") return;
 var word = w.trim().slice(0, 20);
 if (!word || seenEvWords[word]) return;
-/* 一次性清理：舊版擅自加的事件預設詞拿掉，只留使用者指定的四個與自訂詞 */
+/* 一次性清理：舊版擅自加的備註預設詞拿掉，只留使用者指定的四個與自訂詞 */
 if (needCleanup && REMOVED_EVENT_DEFAULTS.indexOf(word)!== -1) return;
 seenEvWords[word] = true; evWords.push(word);
 });
@@ -664,16 +661,14 @@ loadSettings();
 
 function freshPlayers(){
 var arr = [];
-for (var i=0;i<MAX_PLAYERS;i++) arr.push({ identity:"none", alive:true, notes:{}});
+for (var i=0;i<MAX_PLAYERS;i++) arr.push({ identity:"none", alive:true, note:""});
 return arr;
 }
 var state = {
 count: 12,
-day: 1,
-maxDay: 1,
 selected: 1, /* 1-based seat number */
 players: freshPlayers(),
-dayEvents: {} /* day -> 當天事件文字（獨立一欄，不屬於任何玩家） */
+memo: "" /* 備註（獨立一欄，不屬於任何玩家，不分天） */
 };
 
 function $(id){ return document.getElementById(id);}
@@ -686,16 +681,16 @@ return NONE_FALLBACK; /* 標籤被刪掉時，未標記玩家仍顯示「未標�
 function identityLabel(key){ return identityInfo(key).label;}
 function identityColor(key){ return identityInfo(key).color;}
 function displayName(seat){ return seat + " 號";}
-function dayEventText(day){ return (state.dayEvents[day] || "").trim();}
+function memoText(){ return (state.memo || "").trim();}
 
-/* ── 當天事件 ── */
+/* ── 備註 ── */
 function renderDayEvent(){
-var text = dayEventText(state.day);
-$("dayEventTitle").textContent = "第 " + state.day + " 天事件";
-$("dayEventStatus").textContent = text? text.split("\n")[0]: "點開記錄這天發生什麼事";
+var text = memoText();
+$("dayEventTitle").textContent = "備註";
+$("dayEventStatus").textContent = text? text.split("\n")[0]: "點開記錄備註";
 $("dayEventPanel").classList.toggle("has-event", !!text);
 if (document.activeElement!== $("dayEventInput"))
-$("dayEventInput").value = state.dayEvents[state.day] || "";
+$("dayEventInput").value = state.memo || "";
 }
 
 /* ── Seats ── */
@@ -705,14 +700,14 @@ box.innerHTML = "";
 for (var seat=1; seat<=state.count; seat++){
 (function(seat){
 var p = state.players[seat-1];
-var note = (p.notes[state.day] || "").trim();
+var note = (p.note || "").trim();
 var b = document.createElement("button");
 b.className = "seat"
 + (seat===state.selected? " selected": "")
 + (p.alive? "": " dead")
 + (note? " has-note": "");
 b.setAttribute("aria-label", displayName(seat) + "，" + identityLabel(p.identity)
-+ (p.alive? "，存活": "，已出局") + (note? "，今天已記錄": ""));
++ (p.alive? "，存活": "，已出局") + (note? "，已記錄備註": ""));
 b.setAttribute("aria-pressed", seat===state.selected? "true": "false");
 b.innerHTML =
 '<span class="deadmark">出局</span><span class="dot"></span>' +
@@ -732,9 +727,9 @@ box.appendChild(b);
 function renderEditor(){
 var p = player();
 $("editorTitle").textContent = displayName(state.selected) + "玩家";
-$("editorSub").textContent = "第 " + state.day + " 天發言";
-$("noteLabel").textContent = "第 " + state.day + " 天發言紀錄";
-if (document.activeElement!== $("noteInput")) $("noteInput").value = p.notes[state.day] || "";
+$("editorSub").textContent = "備註";
+$("noteLabel").textContent = "備註紀錄";
+if (document.activeElement!== $("noteInput")) $("noteInput").value = p.note || "";
 var chips = $("identityChips").querySelectorAll("button[data-key]");
 for (var i=0;i<chips.length;i++)
 chips[i].setAttribute("aria-pressed", chips[i].dataset.key===p.identity? "true": "false");
@@ -891,7 +886,7 @@ var ta = $("noteInput");
 var cur = ta.value;
 var sep = cur &&!/[\s，。、；：]$/.test(cur)? "，": "";
 ta.value = cur + sep + word;
-player().notes[state.day] = ta.value;
+player().note = ta.value;
 renderSeats();
 ta.focus();
 ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -1010,13 +1005,13 @@ buildQuickChips();
 toast("已新增快速插入詞語「" + word + "」");
 }
 
-/* ── 當天事件快速插入（與玩家發言快速詞分開管理） ── */
+/* ── 備註快速插入（與玩家紀錄快速詞分開管理） ── */
 function insertEventQuickWord(word){
 var ta = $("dayEventInput");
 var cur = ta.value;
 var sep = cur &&!/[\s，。、；：]$/.test(cur)? "，": "";
 ta.value = cur + sep + word;
-state.dayEvents[state.day] = ta.value;
+state.memo = ta.value;
 renderDayEvent();
 ta.focus();
 ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -1029,7 +1024,7 @@ box.classList.toggle("editing", eventQuickEditMode);
 if (!eventQuickWords.length){
 var empty = document.createElement("span");
 empty.className = "chips-empty";
-empty.textContent = "目前沒有事件快速詞語。按「編輯詞語」裡的「恢復預設」補回，或在下方新增。";
+empty.textContent = "目前沒有備註快速詞語。按「編輯詞語」裡的「恢復預設」補回，或在下方新增。";
 box.appendChild(empty);
 return;
 }
@@ -1037,7 +1032,7 @@ eventQuickWords.forEach(function(word, idx){
 var b = document.createElement("button");
 b.className = "chip" + (editingEventQuickIndex===idx? " being-edited": "");
 b.textContent = word;
-b.setAttribute("aria-label", eventQuickEditMode? "修改事件快速詞語「" + word + "」": "插入到當天事件「" + word + "」");
+b.setAttribute("aria-label", eventQuickEditMode? "修改備註快速詞語「" + word + "」": "插入到備註「" + word + "」");
 b.addEventListener("click", function(){
 if (eventQuickEditMode){ openEventQuickEditor(idx); return;}
 insertEventQuickWord(word);
@@ -1048,7 +1043,7 @@ wrap.className = "chipwrap";
 var del = document.createElement("button");
 del.className = "chipdel";
 del.textContent = "×";
-del.setAttribute("aria-label", "刪除事件快速詞語「" + word + "」");
+del.setAttribute("aria-label", "刪除備註快速詞語「" + word + "」");
 del.addEventListener("click", function(){ deleteEventQuickWord(idx);});
 wrap.appendChild(b); wrap.appendChild(del);
 box.appendChild(wrap);
@@ -1063,7 +1058,7 @@ if (editingEventQuickIndex===idx) closeEventQuickEditor();
 else if (editingEventQuickIndex > idx) editingEventQuickIndex--;
 saveSettings();
 buildEventQuickChips();
-toast("已刪除事件詞語「" + word + "」。刪錯可按「恢復預設」補回");
+toast("已刪除備註詞語「" + word + "」。刪錯可按「恢復預設」補回");
 }
 
 function openEventQuickEditor(idx){
@@ -1093,14 +1088,14 @@ closeEventQuickEditor();
 saveSettings();
 buildEventQuickChips();
 toast(oldWord===word? "詞語沒有變更"
-: "已把「" + oldWord + "」改成「" + word + "」，已插入事件的文字不變");
+: "已把「" + oldWord + "」改成「" + word + "」，已插入備註的文字不變");
 }
 
 function restoreDefaultEventQuick(){
 var missing = DEFAULT_EVENT_QUICK.filter(function(w){
 return eventQuickWords.indexOf(w)=== -1;
 });
-if (!missing.length){ toast("預設事件詞語已經都在了，沒有需要補回的"); return;}
+if (!missing.length){ toast("預設備註詞語已經都在了，沒有需要補回的"); return;}
 var extras = eventQuickWords.filter(function(w){
 return DEFAULT_EVENT_QUICK.indexOf(w)=== -1;
 });
@@ -1108,7 +1103,7 @@ eventQuickWords = DEFAULT_EVENT_QUICK.slice().concat(extras);
 closeEventQuickEditor();
 saveSettings();
 buildEventQuickChips();
-toast("已補回 " + missing.length + " 個預設事件詞語，自己新增的也保留著");
+toast("已補回 " + missing.length + " 個預設備註詞語，自己新增的也保留著");
 }
 
 function setEventQuickEditMode(on){
@@ -1124,7 +1119,7 @@ buildEventQuickChips();
 function addCustomEventQuick(){
 var input = $("customEventQuickInput");
 var word = input.value.trim();
-if (!word){ toast("先輸入想新增的事件詞語"); input.focus(); return;}
+if (!word){ toast("先輸入想新增的備註詞語"); input.focus(); return;}
 if (eventQuickWords.indexOf(word)!== -1){
 toast("已經有「" + word + "」這個詞語了"); return;
 }
@@ -1132,14 +1127,11 @@ eventQuickWords.push(word);
 input.value = "";
 saveSettings();
 buildEventQuickChips();
-toast("已新增事件快速插入詞語「" + word + "」");
+toast("已新增備註快速插入詞語「" + word + "」");
 }
 
 /* ── Header / count ── */
 function renderHeader(){
-$("dayLabel").textContent = "第 " + state.day + " 天";
-$("dayPrev").disabled = state.day <= 1;
-$("dayNext").disabled = state.day >= state.maxDay;
 $("countNum").textContent = state.count;
 $("countMinus").disabled = state.count <= 1;
 $("countPlus").disabled = state.count >= MAX_PLAYERS;
@@ -1148,13 +1140,13 @@ $("countPlus").disabled = state.count >= MAX_PLAYERS;
 function renderAll(){ renderHeader(); renderDayEvent(); renderSeats(); renderEditor();}
 
 /* ── Overview ── */
-function makeDayEvent(day){
-var text = dayEventText(day);
+function makeDayEvent(){
+var text = memoText();
 var box = document.createElement("div");
 box.className = "dayevent" + (text? "": " empty");
 var label = document.createElement("span");
 label.className = "ev-label";
-label.textContent = "當天事件";
+label.textContent = "備註";
 var body = document.createElement("span");
 body.className = "ev-text";
 body.textContent = text || "（未記錄）";
@@ -1163,9 +1155,9 @@ box.appendChild(body);
 return box;
 }
 
-function makeEntry(seat, day, showWho){
+function makeEntry(seat, showWho){
 var p = state.players[seat-1];
-var note = (p.notes[day] || "").trim();
+var note = (p.note || "").trim();
 var row = document.createElement("div");
 row.className = "entry" + (p.alive? "": " dead");
 if (showWho){
@@ -1214,36 +1206,33 @@ fchips.appendChild(b);
 }
 filterChip(0, "全部", "顯示全部玩家");
 for (var s0=1; s0<=state.count; s0++)
-filterChip(s0, s0 + " 號", "只看" + displayName(s0) + "的全部發言");
+filterChip(s0, s0 + " 號", "只看" + displayName(s0) + "的備註");
 bar.appendChild(fchips);
 box.appendChild(bar);
 
 if (overviewFilter===0){
-var anyNote = false;
-for (var d=1; d<=state.maxDay; d++){
+var anyNote = !!memoText();
 var block = document.createElement("section");
 block.className = "dayblock";
 var h = document.createElement("h3");
-h.textContent = "第 " + d + " 天";
+h.textContent = "備註總覽";
 block.appendChild(h);
-if (dayEventText(d)) anyNote = true;
-block.appendChild(makeDayEvent(d));
+block.appendChild(makeDayEvent());
 for (var seat=1; seat<=state.count; seat++){
-if ((state.players[seat-1].notes[d] || "").trim()) anyNote = true;
-block.appendChild(makeEntry(seat, d, true));
+if ((state.players[seat-1].note || "").trim()) anyNote = true;
+block.appendChild(makeEntry(seat, true));
 }
 box.appendChild(block);
-}
 if (!anyNote){
 var empty = document.createElement("div");
 empty.className = "empty-state";
-empty.innerHTML = "還沒有任何紀錄。<br>回到「紀錄」記下當天事件，或點座位記錄玩家發言。";
+empty.innerHTML = "還沒有任何紀錄。<br>回到「紀錄」記下備註，或點座位記錄玩家。";
 box.appendChild(empty);
 }
 return;
 }
 
-/* 單一玩家：依天列出全部發言 */
+/* 單一玩家 */
 var seatF = overviewFilter;
 var pf = state.players[seatF-1];
 var head = document.createElement("div");
@@ -1260,24 +1249,18 @@ pstatus.textContent = pf.alive? "存活": "已出局";
 head.appendChild(pn); head.appendChild(ptag); head.appendChild(pstatus);
 box.appendChild(head);
 
-var anyF = false;
-var anyEventF = false;
-for (var d2=1; d2<=state.maxDay; d2++){
-if ((pf.notes[d2] || "").trim()) anyF = true;
-if (dayEventText(d2)) anyEventF = true;
 var block2 = document.createElement("section");
 block2.className = "dayblock";
 var h2 = document.createElement("h3");
-h2.textContent = "第 " + d2 + " 天";
+h2.textContent = "備註";
 block2.appendChild(h2);
-block2.appendChild(makeDayEvent(d2));
-block2.appendChild(makeEntry(seatF, d2, false));
+block2.appendChild(makeDayEvent());
+block2.appendChild(makeEntry(seatF, false));
 box.appendChild(block2);
-}
-if (!anyF && !anyEventF){
+if (!(pf.note || "").trim() && !memoText()){
 var emptyF = document.createElement("div");
 emptyF.className = "empty-state";
-emptyF.textContent = displayName(seatF) + "還沒有任何發言紀錄。";
+emptyF.textContent = displayName(seatF) + "還沒有任何紀錄。";
 box.appendChild(emptyF);
 }
 }
@@ -1297,17 +1280,15 @@ for (var seat=1; seat<=state.count; seat++){
 var p = state.players[seat-1];
 lines.push(displayName(seat) + "｜" + identityLabel(p.identity) + "｜" + (p.alive? "存活": "出局"));
 }
-for (var d=1; d<=state.maxDay; d++){
-lines.push("", "【第 " + d + " 天】");
+lines.push("", "【備註】");
 var wrote = false;
-var event = dayEventText(d);
-if (event){ lines.push("當天事件：" + event); wrote = true;}
+var memo = memoText();
+if (memo){ lines.push("備註：" + memo); wrote = true;}
 for (var s=1; s<=state.count; s++){
-var note = (state.players[s-1].notes[d] || "").trim();
+var note = (state.players[s-1].note || "").trim();
 if (note){ lines.push(displayName(s) + "：" + note); wrote = true;}
 }
 if (!wrote) lines.push("（無紀錄）");
-}
 return lines.join("\n");
 }
 
@@ -1393,28 +1374,15 @@ renderAll();
 $("countPlus").addEventListener("click", function(){
 if (state.count < MAX_PLAYERS){ state.count++; renderAll();}
 });
-$("dayPrev").addEventListener("click", function(){
-if (state.day > 1){ state.day--; renderAll(); if ($("overviewView").classList.contains("on")) renderOverview();}
-});
-$("dayNext").addEventListener("click", function(){
-if (state.day < state.maxDay){ state.day++; renderAll();}
-});
-$("dayAdd").addEventListener("click", function(){
-state.maxDay++;
-state.day = state.maxDay;
-setView(false);
-renderAll();
-toast("已進入第 " + state.day + " 天");
-});
 $("tabRecord").addEventListener("click", function(){ setView(false);});
 $("tabOverview").addEventListener("click", function(){ setView(true);});
 
 $("noteInput").addEventListener("input", function(e){
-player().notes[state.day] = e.target.value;
+player().note = e.target.value;
 renderSeats();
 });
 $("dayEventInput").addEventListener("input", function(e){
-state.dayEvents[state.day] = e.target.value;
+state.memo = e.target.value;
 renderDayEvent();
 });
 $("aliveChips").addEventListener("click", function(e){
@@ -1628,7 +1596,7 @@ if (e.target === $("scrim")) $("scrim").classList.remove("on");
 });
 $("dlgConfirm").addEventListener("click", function(){
 var count = state.count;
-state = { count:count, day:1, maxDay:1, selected:1, players:freshPlayers(), dayEvents:{}};
+state = { count:count, selected:1, players:freshPlayers(), memo:""};
 overviewFilter = 0;
 $("dayEventPanel").open = false;
 $("scrim").classList.remove("on");
