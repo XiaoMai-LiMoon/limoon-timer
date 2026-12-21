@@ -385,7 +385,7 @@ text-decoration:none;text-align:center;
 </div>
 <div class="chips" id="eventQuickChips"></div>
 <div class="editbar" id="eventQuickEditBar">
-<span class="hint">點詞語改文字，點 × 刪除（預設也能刪）。已插入備註裡的文字不會跟著改。</span>
+<span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整詞語順序，順序會存在這台裝置。點詞語改文字，點 × 刪除（預設也能刪）。已插入備註裡的文字不會跟著改。</span>
 <button class="btn" id="eventQuickRestoreBtn">恢復預設</button>
 </div>
 <div class="editform" id="eventQuickEditForm">
@@ -485,7 +485,7 @@ text-decoration:none;text-align:center;
 </div>
 <div class="chips" id="quickChips"></div>
 <div class="editbar" id="quickEditBar">
-<span class="hint">點詞語改文字，點 × 刪除（預設也能刪）。已插入紀錄裡的文字不會跟著改。</span>
+<span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整詞語順序，順序會存在這台裝置。點詞語改文字，點 × 刪除（預設也能刪）。已插入紀錄裡的文字不會跟著改。</span>
 <button class="btn" id="quickRestoreBtn">恢復預設</button>
 </div>
 <div class="editform" id="quickEditForm">
@@ -995,14 +995,107 @@ insertQuickWord(word);
 });
 if (!quickEditMode){ box.appendChild(b); return;}
 var wrap = document.createElement("span");
-wrap.className = "chipwrap";
+wrap.className = "chipwrap editing-wrap";
+wrap.dataset.word = word;
+var handle = document.createElement("button");
+handle.className = "drag-handle";
+handle.textContent = "⠿";
+handle.setAttribute("aria-label", "拖曳調整快速詞語「" + word + "」的順序");
+attachQuickDrag(handle, wrap, box, "quick");
+var prev = document.createElement("button");
+prev.className = "move-btn";
+prev.textContent = "◀";
+prev.disabled = idx===0;
+prev.setAttribute("aria-label", "把快速詞語「" + word + "」往前移");
+prev.addEventListener("click", function(){ moveQuickWord("quick", word, -1);});
+var next = document.createElement("button");
+next.className = "move-btn";
+next.textContent = "▶";
+next.disabled = idx===quickWords.length-1;
+next.setAttribute("aria-label", "把快速詞語「" + word + "」往後移");
+next.addEventListener("click", function(){ moveQuickWord("quick", word, 1);});
 var del = document.createElement("button");
 del.className = "chipdel";
 del.textContent = "×";
 del.setAttribute("aria-label", "刪除快速詞語「" + word + "」");
-del.addEventListener("click", function(){ deleteQuickWord(idx);});
-wrap.appendChild(b); wrap.appendChild(del);
+del.addEventListener("click", function(){ deleteQuickWord(quickWords.indexOf(word));});
+wrap.appendChild(handle); wrap.appendChild(prev); wrap.appendChild(b);
+wrap.appendChild(next); wrap.appendChild(del);
 box.appendChild(wrap);
+});
+}
+
+/* 快速詞自由排序：拖曳或左右移，順序存本機（陣列順序即顯示順序）；
+   kind="quick" 為玩家紀錄快速詞，"event" 為備註快速詞 */
+function quickList(kind){ return kind==="event"? eventQuickWords: quickWords;}
+function setQuickList(kind, list){
+if (kind==="event") eventQuickWords = list; else quickWords = list;
+}
+function buildQuickList(kind){
+if (kind==="event") buildEventQuickChips(); else buildQuickChips();
+}
+function syncEditingQuickIndex(kind, oldList, newList){
+var idx = kind==="event"? editingEventQuickIndex: editingQuickIndex;
+if (idx < 0 || idx >= oldList.length) return;
+var ni = newList.indexOf(oldList[idx]);
+if (kind==="event") editingEventQuickIndex = ni; else editingQuickIndex = ni;
+}
+function moveQuickWord(kind, word, dir){
+var list = quickList(kind);
+var idx = list.indexOf(word);
+var to = idx + dir;
+if (idx < 0 || to < 0 || to >= list.length) return;
+var nextList = list.slice();
+nextList[idx] = list[to];
+nextList[to] = word;
+syncEditingQuickIndex(kind, list, nextList);
+setQuickList(kind, nextList);
+saveSettings();
+buildQuickList(kind);
+toast("已把詞語「" + word + "」" + (dir < 0? "往前移": "往後移") + "，順序已存在這台裝置");
+}
+function applyQuickOrderFromDom(box, kind){
+var list = quickList(kind);
+var order = [];
+Array.prototype.forEach.call(box.querySelectorAll(".chipwrap[data-word]"), function(w){
+order.push(w.dataset.word);
+});
+if (order.length!== list.length) return false;
+if (order.some(function(w){ return list.indexOf(w)=== -1;})) return false;
+var changed = order.some(function(w, i){ return list[i]!== w;});
+if (!changed) return false;
+syncEditingQuickIndex(kind, list, order);
+setQuickList(kind, order);
+saveSettings();
+return true;
+}
+function attachQuickDrag(handle, wrap, box, kind){
+handle.addEventListener("pointerdown", function(e){
+e.preventDefault();
+try { handle.setPointerCapture(e.pointerId);} catch(err){}
+wrap.classList.add("dragging");
+function onMove(ev){
+var el = document.elementFromPoint(ev.clientX, ev.clientY);
+var target = el && el.closest? el.closest(".chipwrap[data-word]"): null;
+if (!target || target===wrap || target.parentNode!== box) return;
+var r = target.getBoundingClientRect();
+var after = ev.clientY > r.top + r.height/2
+|| (ev.clientY >= r.top && ev.clientY <= r.bottom && ev.clientX > r.left + r.width/2);
+box.insertBefore(wrap, after? target.nextSibling: target);
+}
+function onUp(){
+handle.removeEventListener("pointermove", onMove);
+handle.removeEventListener("pointerup", onUp);
+handle.removeEventListener("pointercancel", onUp);
+wrap.classList.remove("dragging");
+if (applyQuickOrderFromDom(box, kind)){
+buildQuickList(kind);
+toast("詞語順序已調整，存在這台裝置");
+}
+}
+handle.addEventListener("pointermove", onMove);
+handle.addEventListener("pointerup", onUp);
+handle.addEventListener("pointercancel", onUp);
 });
 }
 
@@ -1052,10 +1145,8 @@ var missing = DEFAULT_QUICK.filter(function(w){
 return quickWords.indexOf(w)=== -1;
 });
 if (!missing.length){ toast("預設詞語已經都在了，沒有需要補回的"); return;}
-var extras = quickWords.filter(function(w){
-return DEFAULT_QUICK.indexOf(w)=== -1;
-});
-quickWords = DEFAULT_QUICK.slice().concat(extras); /* 自己新增的詞語保留 */
+/* 補回缺的預設詞，但保留使用者自己排好的順序，補回的接在後面可再拖 */
+quickWords = quickWords.concat(missing);
 closeQuickEditor();
 saveSettings();
 buildQuickChips();
@@ -1120,13 +1211,32 @@ insertEventQuickWord(word);
 });
 if (!eventQuickEditMode){ box.appendChild(b); return;}
 var wrap = document.createElement("span");
-wrap.className = "chipwrap";
+wrap.className = "chipwrap editing-wrap";
+wrap.dataset.word = word;
+var handle = document.createElement("button");
+handle.className = "drag-handle";
+handle.textContent = "⠿";
+handle.setAttribute("aria-label", "拖曳調整備註快速詞語「" + word + "」的順序");
+attachQuickDrag(handle, wrap, box, "event");
+var prev = document.createElement("button");
+prev.className = "move-btn";
+prev.textContent = "◀";
+prev.disabled = idx===0;
+prev.setAttribute("aria-label", "把備註快速詞語「" + word + "」往前移");
+prev.addEventListener("click", function(){ moveQuickWord("event", word, -1);});
+var next = document.createElement("button");
+next.className = "move-btn";
+next.textContent = "▶";
+next.disabled = idx===eventQuickWords.length-1;
+next.setAttribute("aria-label", "把備註快速詞語「" + word + "」往後移");
+next.addEventListener("click", function(){ moveQuickWord("event", word, 1);});
 var del = document.createElement("button");
 del.className = "chipdel";
 del.textContent = "×";
 del.setAttribute("aria-label", "刪除備註快速詞語「" + word + "」");
-del.addEventListener("click", function(){ deleteEventQuickWord(idx);});
-wrap.appendChild(b); wrap.appendChild(del);
+del.addEventListener("click", function(){ deleteEventQuickWord(eventQuickWords.indexOf(word));});
+wrap.appendChild(handle); wrap.appendChild(prev); wrap.appendChild(b);
+wrap.appendChild(next); wrap.appendChild(del);
 box.appendChild(wrap);
 });
 }
@@ -1177,10 +1287,8 @@ var missing = DEFAULT_EVENT_QUICK.filter(function(w){
 return eventQuickWords.indexOf(w)=== -1;
 });
 if (!missing.length){ toast("預設備註詞語已經都在了，沒有需要補回的"); return;}
-var extras = eventQuickWords.filter(function(w){
-return DEFAULT_EVENT_QUICK.indexOf(w)=== -1;
-});
-eventQuickWords = DEFAULT_EVENT_QUICK.slice().concat(extras);
+/* 補回缺的預設詞，但保留使用者自己排好的順序，補回的接在後面可再拖 */
+eventQuickWords = eventQuickWords.concat(missing);
 closeEventQuickEditor();
 saveSettings();
 buildEventQuickChips();
