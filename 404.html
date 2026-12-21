@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>404</title>
+<script>
+  // GitHub Pages has no SPA fallback: send Wolfclub deep links to its index,
+  // which restores the path. Other missing pages stay a plain 404.
+  (function () {
+    var p = location.pathname;
+    if (p.indexOf("/limoon-timer/wolfclub/") === 0) {
+      location.replace("/limoon-timer/wolfclub/?redirect=" + encodeURIComponent(p + location.search + location.hash));
+    }
+  })();
+</script></head>
+<body><p>404 — 找不到這個頁面。</p></body></html>
