@@ -599,7 +599,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.2 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -998,15 +998,47 @@ buildIdentityChips(); renderEditor();
 toast("已新增身份標籤「" + label + "」，點它即可套用");
 }
 
-function insertQuickWord(word){
-var ta = $("noteInput");
+/* 快速插入：插在游標位置（有選取文字時取代選取範圍），不是加在最後。
+   點快速詞按鈕會讓輸入框失去焦點，所以記住最後的游標位置當備援
+   （手機 WebView 尤其需要）；內容已被換掉（換玩家/套模板）時不套用舊位置。 */
+var savedCaret = {};
+function rememberCaret(ta){
+if (typeof ta.selectionStart !== "number") return;
+savedCaret[ta.id] = { start: ta.selectionStart, end: ta.selectionEnd, value: ta.value };
+}
+["noteInput", "dayEventInput"].forEach(function(id){
+var ta = $(id);
+["select", "click", "keyup", "input", "focus", "blur"].forEach(function(ev){
+ta.addEventListener(ev, function(){ rememberCaret(ta);});
+});
+});
+function insertAtCursor(ta, word){
 var cur = ta.value;
-var sep = cur &&!/[\s，。、；：]$/.test(cur)? "，": "";
-ta.value = cur + sep + word;
-player().note = ta.value;
-renderSeats();
+var start, end;
+if (document.activeElement === ta && typeof ta.selectionStart === "number"){
+start = ta.selectionStart; end = ta.selectionEnd;
+} else if (savedCaret[ta.id] && savedCaret[ta.id].value === cur){
+start = savedCaret[ta.id].start; end = savedCaret[ta.id].end;
+} else {
+start = end = cur.length;
+}
+start = Math.max(0, Math.min(start, cur.length));
+end = Math.max(start, Math.min(end, cur.length));
+var before = cur.slice(0, start);
+var after = cur.slice(end);
+var preSep = before && !/[\s，。、；：！？,.!?;:（(「『【]$/.test(before)? "，": "";
+var postSep = after && !/^[\s，。、；：！？,.!?;:)）」』】]/.test(after)? "，": "";
+ta.value = before + preSep + word + postSep + after;
+var caret = before.length + preSep.length + word.length;
 ta.focus();
-ta.setSelectionRange(ta.value.length, ta.value.length);
+ta.setSelectionRange(caret, caret);
+rememberCaret(ta);
+return ta.value;
+}
+
+function insertQuickWord(word){
+player().note = insertAtCursor($("noteInput"), word);
+renderSeats();
 }
 
 function buildQuickChips(){
@@ -1025,6 +1057,9 @@ var b = document.createElement("button");
 b.className = "chip" + (editingQuickIndex===idx? " being-edited": "");
 b.textContent = word;
 b.setAttribute("aria-label", quickEditMode? "修改快速詞語「" + word + "」": "插入「" + word + "」");
+b.addEventListener("mousedown", function(e){
+if (!quickEditMode) e.preventDefault();
+});
 b.addEventListener("click", function(){
 if (quickEditMode){ openQuickEditor(idx); return;}
 insertQuickWord(word);
@@ -1215,14 +1250,8 @@ toast("已新增快速插入詞語「" + word + "」");
 
 /* ── 備註快速插入（與玩家紀錄快速詞分開管理） ── */
 function insertEventQuickWord(word){
-var ta = $("dayEventInput");
-var cur = ta.value;
-var sep = cur &&!/[\s，。、；：]$/.test(cur)? "，": "";
-ta.value = cur + sep + word;
-state.memo = ta.value;
+state.memo = insertAtCursor($("dayEventInput"), word);
 renderDayEvent();
-ta.focus();
-ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
 function buildEventQuickChips(){
@@ -1241,6 +1270,9 @@ var b = document.createElement("button");
 b.className = "chip" + (editingEventQuickIndex===idx? " being-edited": "");
 b.textContent = word;
 b.setAttribute("aria-label", eventQuickEditMode? "修改備註快速詞語「" + word + "」": "插入到備註「" + word + "」");
+b.addEventListener("mousedown", function(e){
+if (!eventQuickEditMode) e.preventDefault();
+});
 b.addEventListener("click", function(){
 if (eventQuickEditMode){ openEventQuickEditor(idx); return;}
 insertEventQuickWord(word);
