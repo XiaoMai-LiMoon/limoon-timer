@@ -196,6 +196,13 @@
         <button class="fsbtn" id="btnCast">📺 投到電視</button>
       </div>
       <div class="roster hidden" id="viewerRoster" style="justify-content:center"></div>
+      <div class="hidden" id="castPanel" style="margin-top:10px;border:2px solid #b7791f;background:#b7791f14;border-radius:12px;padding:12px">
+        <p style="font-weight:800;font-size:17px">📺 投到電視</p>
+        <p style="margin-top:6px">方法一：在電視的瀏覽器開啟下面連結，電視會滿版顯示計時器，你用手機控制。</p>
+        <input id="castLink" readonly style="width:100%;margin-top:8px;padding:10px;font-size:15px" onclick="this.select()">
+        <button class="wide" id="btnCopyCast" style="margin-top:8px">複製電視連結</button>
+        <p style="margin-top:8px">方法二：用手機／電腦的螢幕投放（Chromecast、AirPlay、Miracast）把畫面投到電視，再按「全螢幕大字」。</p>
+      </div>
     </div>
 
     <!-- 主持控制 -->
@@ -1400,18 +1407,24 @@ function displayLink(){
   return site+"?room="+room+(hostFingerprint?"&k="+hostFingerprint:"")+"&display=1";
 }
 $("btnCast").onclick=async e=>{
-  if(!room){alert("先建立或加入房間，才能投到電視。");return;}
+  const panel=$("castPanel");
+  if(!room){
+    panel.classList.remove("hidden");
+    $("castLink").value="先建立或加入房間，再按投到電視";
+    return;
+  }
   const link=displayLink();
-  if(window.PresentationRequest){
+  $("castLink").value=link;
+  panel.classList.toggle("hidden");
+  panel.scrollIntoView({behavior:"smooth",block:"center"});
+  if(window.PresentationRequest && !panel.classList.contains("hidden")){
     try{
       const req=new PresentationRequest([link]);
       await req.start();
-      return;
-    }catch(err){/* 使用者取消或找不到裝置，改複製連結 */}
+    }catch(err){/* 找不到投放裝置就用電視連結，面板已顯示 */}
   }
-  await copyText(link,e.currentTarget);
-  alert("電視連結已複製。在電視的瀏覽器開啟這個連結，就會滿版顯示計時器；主持人用手機控制就好。\n\n也可以用手機／電腦的螢幕投放（Chromecast、AirPlay、Miracast）把這個畫面投到電視，再按「全螢幕大字」。");
 };
+$("btnCopyCast").onclick=e=>copyText($("castLink").value,e.currentTarget);
 // 網址帶 ?room=代碼 時自動以觀看模式加入；display=1 為電視大螢幕模式
 (function(){
   const q=new URLSearchParams(location.search);
