@@ -193,6 +193,7 @@
       <div class="staterow">
         <p class="state" id="stateText"></p>
         <button class="fsbtn" id="btnFullscreen">⛶ 全螢幕大字</button>
+        <button class="fsbtn" id="btnCast">📺 投到電視</button>
       </div>
       <div class="roster hidden" id="viewerRoster" style="justify-content:center"></div>
     </div>
@@ -1389,12 +1390,38 @@ $("btnCopyInvite").onclick=e=>{
   copyText(msg,e.currentTarget);
 };
 $("btnCopyCode").onclick=e=>copyText(room,e.currentTarget);
-// 網址帶 ?room=代碼 時自動以觀看模式加入
+/* ---- 投到電視 ----
+   電視大螢幕模式：display=1 開啟後自動加入房間並滿版大字顯示，
+   主持人手機控制，電視只顯示。投放優先用瀏覽器 Presentation API
+   （Chrome 選 Chromecast／電視），不支援就複製電視連結，
+   在電視瀏覽器開啟連結即可。 */
+function displayLink(){
+  const site="https://xiaomai-limoon.github.io/limoon-timer/";
+  return site+"?room="+room+(hostFingerprint?"&k="+hostFingerprint:"")+"&display=1";
+}
+$("btnCast").onclick=async e=>{
+  if(!room){alert("先建立或加入房間，才能投到電視。");return;}
+  const link=displayLink();
+  if(window.PresentationRequest){
+    try{
+      const req=new PresentationRequest([link]);
+      await req.start();
+      return;
+    }catch(err){/* 使用者取消或找不到裝置，改複製連結 */}
+  }
+  await copyText(link,e.currentTarget);
+  alert("電視連結已複製。在電視的瀏覽器開啟這個連結，就會滿版顯示計時器；主持人用手機控制就好。\n\n也可以用手機／電腦的螢幕投放（Chromecast、AirPlay、Miracast）把這個畫面投到電視，再按「全螢幕大字」。");
+};
+// 網址帶 ?room=代碼 時自動以觀看模式加入；display=1 為電視大螢幕模式
 (function(){
   const q=new URLSearchParams(location.search);
   const r=q.get("room"),k=q.get("k");
   if(k)expectedFingerprint=k.toUpperCase();
   if(r){$("joinCode").value=r.toUpperCase().slice(0,6);$("btnJoin").click();}
+  if(q.get("display")==="1"){
+    document.title="發言計時器（電視大螢幕）";
+    setTimeout(()=>{enterFullscreen();},600);
+  }
 })();
 $("swSound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",soundOn);if(soundOn)beep(880,.15,0);};
 $("swVibrate").onclick=e=>{vibrateOn=!vibrateOn;e.currentTarget.classList.toggle("on",vibrateOn);if(vibrateOn&&navigator.vibrate)navigator.vibrate(80);};
