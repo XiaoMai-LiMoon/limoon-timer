@@ -1336,6 +1336,10 @@ function exitFullscreen(){
   fsOpen=false;
   $("fsOverlay").classList.add("hidden");
   try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
+  // 電視大螢幕模式：結束全螢幕就回到電視代碼等待畫面
+  if(new URLSearchParams(location.search).get("tv")==="1"){
+    location.href="tv.html";
+  }
 }
 $("btnFullscreen").onclick=enterFullscreen;
 $("btnFullscreen2").onclick=enterFullscreen;
