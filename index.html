@@ -198,10 +198,17 @@
       <div class="roster hidden" id="viewerRoster" style="justify-content:center"></div>
       <div class="hidden" id="castPanel" style="margin-top:10px;border:2px solid #b7791f;background:#b7791f14;border-radius:12px;padding:12px">
         <p style="font-weight:800;font-size:17px">📺 投到電視</p>
-        <p style="margin-top:6px">方法一：在電視的瀏覽器開啟下面連結，電視會滿版顯示計時器，你用手機控制。</p>
+        <p style="margin-top:6px">方法一（免費，推薦）：電視配對一次，之後按一下就投。電視第一次開啟下面這個網址、加入書籤，畫面會顯示一組電視代碼；在這裡輸入一次存起來，之後建立房間按「📺 投到電視」就直接送到電視，手機照常操作，不用再打網址。</p>
+        <input id="tvUrl" readonly style="width:100%;margin-top:8px;padding:10px;font-size:15px" onclick="this.select()">
+        <div class="row" style="margin-top:8px">
+          <input id="tvCode" placeholder="輸入電視畫面上的代碼（8 碼）" maxlength="12" style="flex:1;padding:10px;font-size:16px;text-transform:uppercase">
+          <button id="btnTvPair" style="padding:10px 14px;font-weight:800">存起來並投到這台電視</button>
+        </div>
+        <p id="tvStatus" style="margin-top:6px"></p>
+        <p style="margin-top:10px">方法二：在電視的瀏覽器開啟下面連結，電視會滿版顯示計時器，你用手機控制。（每次都要開連結）</p>
         <input id="castLink" readonly style="width:100%;margin-top:8px;padding:10px;font-size:15px" onclick="this.select()">
         <button class="wide" id="btnCopyCast" style="margin-top:8px">複製電視連結</button>
-        <p style="margin-top:8px">方法二：用手機／電腦的螢幕投放（Chromecast、AirPlay、Miracast）把畫面投到電視，再按「全螢幕大字」。</p>
+        <p style="margin-top:8px">方法三：用手機／電腦的螢幕投放（Chromecast、AirPlay、Miracast）把畫面投到電視，再按「全螢幕大字」。</p>
       </div>
     </div>
 
@@ -994,6 +1001,16 @@ function setConn(on,text){
 function startMqtt(){
   mqtt=new MultiMQTT(BROKERS,(topic,payload)=>{
     if(topic===topicState()&&mode==="viewer")applyRemote(payload);
+    // 電視大螢幕模式：收到新房間推播就換過去顯示（下一局不用回電視操作）
+    if(mode==="viewer"&&new URLSearchParams(location.search).get("tv")==="1"
+       &&topic===tvTopicFor(savedTvCode())){
+      try{
+        const m=JSON.parse(payload);
+        if(m&&m.type==="show"&&/^[A-Z0-9]{6}$/.test(m.room||"")&&m.room!==room){
+          location.href="./?room="+m.room+(m.k?"&k="+encodeURIComponent(m.k):"")+"&display=1&tv=1";
+        }
+      }catch(e){}
+    }
     if(topic===topicPresence()&&mode==="host"){
       let isNew=false;
       try{const p=JSON.parse(payload);if(p.id){isNew=!viewers.has(p.id);viewers.set(p.id,Date.now());}}catch(e){}
@@ -1006,7 +1023,11 @@ function startMqtt(){
   });
   mqtt.onConnect=()=>{
     if(mode==="host"){mqtt.subscribe(topicPresence());publishState();}
-    if(mode==="viewer"){mqtt.subscribe(topicState());sendPresence();}
+    if(mode==="viewer"){
+      mqtt.subscribe(topicState());sendPresence();
+      if(new URLSearchParams(location.search).get("tv")==="1"&&savedTvCode())
+        mqtt.subscribe(tvTopicFor(savedTvCode()));
+    }
   };
   mqtt.connect();
 }
@@ -1406,26 +1427,54 @@ function displayLink(){
   const site="https://xiaomai-limoon.github.io/limoon-timer/";
   return site+"?room="+room+(hostFingerprint?"&k="+hostFingerprint:"")+"&display=1";
 }
-$("btnCast").onclick=async e=>{
+/* 免費配對電視：電視開 tv.html 顯示代碼，手機存一次代碼；
+   之後按投到電視，用既有 MQTT 把房間代碼推給那台電視，
+   電視自動跳進大螢幕顯示。不用 Google Cast 註冊、不用付費。 */
+function tvTopicFor(code){return "limoon/talktimer/v1/tv/"+code;}
+function savedTvCode(){
+  try{return (localStorage.getItem("limoon-tv-code")||"").toUpperCase();}catch(e){return "";}
+}
+function pushToTv(code){
+  if(!room||!mqtt)return false;
+  mqtt.publish(tvTopicFor(code),JSON.stringify({
+    type:"show",room:room,k:hostFingerprint||"",sentAt:Date.now()
+  }),false);
+  return true;
+}
+function openCastPanel(){
   const panel=$("castPanel");
-  if(!room){
-    panel.classList.remove("hidden");
-    $("castLink").value="先建立或加入房間，再按投到電視";
-    return;
-  }
-  const link=displayLink();
-  $("castLink").value=link;
-  // 先直接跳選電視（像 YouTube 投放）；選不到裝置才顯示連結面板
-  if(window.PresentationRequest){
-    try{
-      const req=new PresentationRequest([link]);
-      await req.start();
-      panel.classList.add("hidden");
-      return;
-    }catch(err){/* 使用者取消或找不到裝置，顯示連結面板 */}
-  }
+  $("tvUrl").value="https://xiaomai-limoon.github.io/limoon-timer/tv.html";
+  $("tvCode").value=savedTvCode();
+  $("castLink").value=room?displayLink():"先建立或加入房間，再按投到電視";
   panel.classList.remove("hidden");
   panel.scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("btnCast").onclick=e=>{
+  const code=savedTvCode();
+  if(room&&code&&pushToTv(code)){
+    openCastPanel();
+    $("tvStatus").textContent="✅ 已送到電視（代碼 "+code+"），電視應會自動顯示倒數大字，手機照常操作。沒顯示的話，確認電視還開在 tv.html 等待畫面。";
+    return;
+  }
+  // 還沒配對：先試瀏覽器直接跳選電視（電腦 Chrome 可以，手機多半不行），不行就開面板配對
+  if(room&&window.PresentationRequest){
+    const req=new PresentationRequest([displayLink()]);
+    req.start().then(()=>{$("castPanel").classList.add("hidden");})
+      .catch(()=>openCastPanel());
+    return;
+  }
+  openCastPanel();
+};
+$("btnTvPair").onclick=e=>{
+  const code=$("tvCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length<6){$("tvStatus").textContent="代碼看起來不完整，請照電視畫面上的 8 碼輸入。";return;}
+  try{localStorage.setItem("limoon-tv-code",code);}catch(err){}
+  if(!room){$("tvStatus").textContent="✅ 電視代碼存好了。建立房間後按「📺 投到電視」就會直接送過去。";return;}
+  if(pushToTv(code)){
+    $("tvStatus").textContent="✅ 已送到電視（代碼 "+code+"），電視應會自動顯示倒數大字。之後不用再輸入，按「📺 投到電視」就好。";
+  }else{
+    $("tvStatus").textContent="還沒連上同步伺服器，等畫面顯示已連線再按一次。";
+  }
 };
 $("btnCopyCast").onclick=e=>copyText($("castLink").value,e.currentTarget);
 // 網址帶 ?room=代碼 時自動以觀看模式加入；display=1 為電視大螢幕模式
