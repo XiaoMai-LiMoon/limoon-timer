@@ -550,7 +550,7 @@ text-decoration:none;text-align:center;
 <div class="scrim" id="templateScrim" role="dialog" aria-modal="true" aria-labelledby="tplDlgTitle">
 <div class="dialog wide">
 <h2 id="tplDlgTitle">初始模板</h2>
-<p>套用模板會清除目前所有玩家的身份猜測和狀態，備註換成模板內容，無法復原。還沒保存的話，建議先取消並複製或下載紀錄。模板只存在這台裝置，不影響其他人。</p>
+<p>套用模板會清除目前所有玩家的身份猜測和狀態，備註換成模板內容，無法復原。模板若有帶身份標籤或快速詞，套用時也會整組換掉現有的標籤詞語。還沒保存的話，建議先取消並複製或下載紀錄。模板只存在這台裝置，不影響其他人。</p>
 <div class="tpl-sec">內建模板</div>
 <div class="tpl-list" id="builtinTplList"></div>
 <div class="tpl-sec">我的模板</div>
@@ -560,12 +560,12 @@ text-decoration:none;text-align:center;
 <input type="text" id="tplNameInput" placeholder="模板名稱，例如：我的標準版" autocomplete="off" maxlength="30" aria-label="模板名稱">
 <button class="btn primary" id="tplSaveBtn">儲存為模板</button>
 </div>
-<p class="addhint">同名模板會直接覆蓋更新。存好後點「套用」就能直接用，不用每次重打。</p>
+<p class="addhint">同名模板會直接覆蓋更新。儲存時會一併存目前的身份標籤、玩家快速詞和備註快速詞。存好後點「套用」就能直接用，不用每次重打。</p>
 <div class="tpl-sec">匯入模板</div>
 <div class="addrow">
 <input type="file" id="tplImportInput" accept=".txt,.json,text/plain,application/json" aria-label="上傳模板檔">
 </div>
-<p class="addhint">上傳模板文字檔（.txt），會加入「我的模板」，再點「套用」使用。下載的模板就是純文字，用記事本打開就能自己改；自己打一份也可以，格式：第一行「模板名稱：xxx」，接著「【備註】」下面寫備註內容，「【玩家備註】」下面寫每位玩家共用的備註（想分號碼寫就用「【1號備註】」「【2號備註】」…）。舊版 .json 模板也能匯入。</p>
+<p class="addhint">上傳模板文字檔（.txt），會加入「我的模板」，再點「套用」使用。下載的模板就是純文字，用記事本打開就能自己改；自己打一份也可以，格式：第一行「模板名稱：xxx」，接著「【備註】」下面寫備註內容，「【玩家備註】」下面寫每位玩家共用的備註（想分號碼寫就用「【1號備註】」「【2號備註】」…）。還可以加「【身份標籤】」每行寫「標籤名（顏色）」（顏色：紫／紅／綠／黃／灰，不寫當灰色）、「【玩家快速詞】」和「【備註快速詞】」每行一個詞；套用時有寫的段落會整組換上，沒寫就保留現有的。舊版 .json 模板也能匯入。</p>
 <div class="row" style="margin-top:18px">
 <button class="btn" id="tplDlgClose">關閉</button>
 </div>
@@ -599,7 +599,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.3 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.4 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1872,6 +1872,54 @@ var BUILTIN_TEMPLATES = [
 { name:"空白模板", builtin:true, memo:"", playerNote:"" }
 ];
 var customTemplates = [];
+/* 模板可一併帶身份標籤與快速詞（儲存目前內容時整組存入，套用時整組換上）；
+   舊模板沒有這些欄位就完全不動現有標籤詞語。 */
+var IDENTITY_COLOR_LABELS = { god:"紫・神職", wolf:"紅・狼人", good:"綠・好人",
+neutral:"黃・中立", none:"灰・一般" };
+function identityColorFromText(text){
+var t = String(text || "");
+if (IDENTITY_COLORS.indexOf(t.trim())!== -1) return t.trim();
+if (t.indexOf("紫")!== -1) return "god";
+if (t.indexOf("紅")!== -1) return "wolf";
+if (t.indexOf("綠")!== -1) return "good";
+if (t.indexOf("黃")!== -1) return "neutral";
+return "none"; /* 灰、一般或沒寫顏色都當灰 */
+}
+function sanitizeTemplateIdentities(list){
+if (!Array.isArray(list)) return null;
+var seenKeys = {}, seenLabels = {}, out = [], seq = 0;
+list.forEach(function(it){
+if (!it || typeof it.label!== "string") return;
+var label = it.label.trim().slice(0, 12);
+if (!label || seenLabels[label]) return;
+var key = (typeof it.key=== "string" && it.key.trim())? it.key.trim(): "";
+if (!key){
+/* 文字模板沒有 key：預設標籤依名稱對回原 key，自訂標籤給新 key */
+DEFAULT_IDENTITIES.forEach(function(d){ if (d.label===label) key = d.key;});
+}
+if (!key || seenKeys[key]){
+do { seq++; key = "custom-" + seq; } while (seenKeys[key]);
+}
+seenKeys[key] = true; seenLabels[label] = true;
+out.push({ key:key, label:label,
+color:IDENTITY_COLORS.indexOf(it.color)!== -1? it.color: "none"});
+});
+/* 至少要有未標記，缺了補在最前 */
+if (out.length && !seenKeys["none"])
+out.unshift({ key:"none", label:"未標記", color:"none"});
+return out;
+}
+function sanitizeTemplateWords(list){
+if (!Array.isArray(list)) return null;
+var seen = {}, out = [];
+list.forEach(function(w){
+if (typeof w!== "string") return;
+var word = w.trim().slice(0, 20);
+if (!word || seen[word]) return;
+seen[word] = true; out.push(word);
+});
+return out;
+}
 function sanitizeTemplate(data){
 if (!data || typeof data!== "object") return null;
 var name = typeof data.name=== "string"? data.name.trim().slice(0, 30): "";
@@ -1887,6 +1935,12 @@ tpl.playerNote = typeof data.playerNote=== "string"? data.playerNote.slice(0, 50
 }
 if (typeof data.count=== "number" && data.count>=1 && data.count<=MAX_PLAYERS)
 tpl.count = Math.floor(data.count);
+var tplIdentities = sanitizeTemplateIdentities(data.identities);
+if (tplIdentities) tpl.identities = tplIdentities;
+var tplQuick = sanitizeTemplateWords(data.quickWords);
+if (tplQuick) tpl.quickWords = tplQuick;
+var tplEventQuick = sanitizeTemplateWords(data.eventQuickWords);
+if (tplEventQuick) tpl.eventQuickWords = tplEventQuick;
 return tpl;
 }
 function loadTemplates(){
@@ -1911,6 +1965,27 @@ for (var seat=1; seat<=count; seat++){
 var note = tpl.playerNotes? (tpl.playerNotes[seat-1] || ""): (tpl.playerNote || "");
 state.players[seat-1].note = note;
 }
+/* 模板有帶標籤/詞語才整組換上並存本機；沒帶就不動現有的 */
+var settingsChanged = false;
+if (Array.isArray(tpl.identities)){
+var nextIdentities = sanitizeTemplateIdentities(tpl.identities);
+if (!nextIdentities.length)
+nextIdentities = [{ key:"none", label:"未標記", color:"none"}];
+identities = nextIdentities;
+settingsChanged = true;
+}
+if (Array.isArray(tpl.quickWords)){
+quickWords = sanitizeTemplateWords(tpl.quickWords);
+settingsChanged = true;
+}
+if (Array.isArray(tpl.eventQuickWords)){
+eventQuickWords = sanitizeTemplateWords(tpl.eventQuickWords);
+settingsChanged = true;
+}
+if (settingsChanged){
+saveSettings();
+buildIdentityChips(); buildQuickChips(); buildEventQuickChips();
+}
 overviewFilter = 0;
 $("dayEventPanel").open = !!tpl.memo;
 $("templateScrim").classList.remove("on");
@@ -1926,6 +2001,9 @@ lines.push("# 改完存檔後，在「初始模板 → 匯入模板」上傳這�
 lines.push("# 「模板名稱：」後面是模板名字；「人數：」可留空或刪掉。");
 lines.push("# 【備註】下面是備註欄內容；【玩家備註】下面是每位玩家共用的備註。");
 lines.push("# 想每個號碼不同，就把【玩家備註】換成【1號備註】【2號備註】…分開寫。");
+lines.push("# 【身份標籤】每行一個標籤，寫法「標籤名（顏色）」，顏色可填紫／紅／綠／黃／灰，不寫當灰色；順序就是顯示順序。");
+lines.push("# 【玩家快速詞】和【備註快速詞】每行一個詞，順序就是顯示順序。");
+lines.push("# 套用模板時，有寫標籤/詞語段落就會整組換上；整段刪掉就保留裝置上現有的標籤詞語。");
 lines.push("");
 lines.push("模板名稱：" + tpl.name);
 if (tpl.count) lines.push("人數：" + tpl.count);
@@ -1945,6 +2023,23 @@ lines.push(n || "");
 lines.push("");
 });
 }
+if (Array.isArray(tpl.identities)){
+lines.push("");
+lines.push("【身份標籤】");
+tpl.identities.forEach(function(idn){
+lines.push(idn.label + "（" + (IDENTITY_COLOR_LABELS[idn.color] || IDENTITY_COLOR_LABELS.none) + "）");
+});
+}
+if (Array.isArray(tpl.quickWords)){
+lines.push("");
+lines.push("【玩家快速詞】");
+tpl.quickWords.forEach(function(w){ lines.push(w);});
+}
+if (Array.isArray(tpl.eventQuickWords)){
+lines.push("");
+lines.push("【備註快速詞】");
+tpl.eventQuickWords.forEach(function(w){ lines.push(w);});
+}
 return lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }
 function parseTemplateText(text, fallbackName){
@@ -1955,6 +2050,7 @@ if (trimmed.charAt(0) === "{"){
 try { return sanitizeTemplate(JSON.parse(trimmed)); } catch(e){ return null; }
 }
 var name = "", count = 0, memoLines = [], playerLines = [], seatNotes = {};
+var identityLines = null, quickLines = null, eventQuickLines = null;
 var section = null, sawSection = false;
 raw.split("\n").forEach(function(line){
 var t = line.trim();
@@ -1965,6 +2061,28 @@ if (!sawSection && (m = t.match(/^人數\s*[:：]\s*(\d+)\s*人?$/))){ count = p
 if (t === "【備註】" || t === "[備註]"){ section = "memo"; sawSection = true; return; }
 if (t === "【玩家備註】" || t === "[玩家備註]"){ section = "player"; sawSection = true; return; }
 if ((m = t.match(/^[【\[](\d+)\s*號備註[】\]]$/))){ section = "seat" + m[1]; sawSection = true; return; }
+if (t === "【身份標籤】" || t === "[身份標籤]" || t === "【標籤】" || t === "[標籤]"){
+section = "identities"; sawSection = true;
+if (!identityLines) identityLines = [];
+return;
+}
+if (t === "【玩家快速詞】" || t === "[玩家快速詞]"){
+section = "quick"; sawSection = true;
+if (!quickLines) quickLines = [];
+return;
+}
+if (t === "【備註快速詞】" || t === "[備註快速詞]"){
+section = "eventQuick"; sawSection = true;
+if (!eventQuickLines) eventQuickLines = [];
+return;
+}
+if (section === "identities" || section === "quick" || section === "eventQuick"){
+if (!t || t.charAt(0) === "#") return; /* 空白行和註解忽略 */
+if (section === "identities") identityLines.push(t);
+else if (section === "quick") quickLines.push(t);
+else eventQuickLines.push(t);
+return;
+}
 if (section === "memo") memoLines.push(line);
 else if (section === "player") playerLines.push(line);
 else if (section && section.indexOf("seat") === 0){
@@ -1985,6 +2103,15 @@ if (!count) count = maxSeat;
 data.playerNote = clean(playerLines);
 }
 if (count) data.count = count;
+if (identityLines){
+data.identities = identityLines.map(function(lineText){
+var mm = lineText.match(/^(.+?)\s*[（(]([^）)]*)[）)]\s*$/);
+if (mm) return { label:mm[1].trim(), color:identityColorFromText(mm[2]) };
+return { label:lineText.trim(), color:"none" }; /* 沒寫顏色當灰 */
+});
+}
+if (quickLines) data.quickWords = quickLines;
+if (eventQuickLines) data.eventQuickWords = eventQuickLines;
 return sanitizeTemplate(data);
 }
 function downloadTemplate(tpl){
@@ -2009,6 +2136,15 @@ parts.push(tpl.memo? "備註：" + tpl.memo.split("\n").filter(Boolean).join("�
 var pn = tpl.playerNotes? tpl.playerNotes.filter(Boolean)[0]: tpl.playerNote;
 parts.push(pn? "玩家備註：" + pn.split("\n").filter(Boolean).join("／"): "玩家備註：空白");
 if (tpl.count) parts.push(tpl.count + " 人");
+if (Array.isArray(tpl.identities))
+parts.push("身份標籤 " + tpl.identities.length + " 個：" +
+(tpl.identities.map(function(i){ return i.label;}).join("、") || "（無）"));
+if (Array.isArray(tpl.quickWords))
+parts.push("玩家快速詞 " + tpl.quickWords.length + " 個：" +
+(tpl.quickWords.join("、") || "（無）"));
+if (Array.isArray(tpl.eventQuickWords))
+parts.push("備註快速詞 " + tpl.eventQuickWords.length + " 個：" +
+(tpl.eventQuickWords.join("、") || "（無）"));
 return parts.join("\n");
 }
 function renderTemplateList(){
@@ -2071,7 +2207,9 @@ $("tplSaveBtn").addEventListener("click", function(){
 var name = $("tplNameInput").value.trim().slice(0, 30) || "我的模板";
 var notes = [];
 for (var seat=1; seat<=state.count; seat++) notes.push(state.players[seat-1].note || "");
-var tpl = { name:name, memo:state.memo || "", playerNotes:notes, count:state.count };
+var tpl = { name:name, memo:state.memo || "", playerNotes:notes, count:state.count,
+identities:identities.map(function(i){ return { key:i.key, label:i.label, color:i.color};}),
+quickWords:quickWords.slice(), eventQuickWords:eventQuickWords.slice() };
 var existing = -1;
 for (var i=0;i<customTemplates.length;i++)
 if (customTemplates[i].name===name) existing = i;
