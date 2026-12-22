@@ -197,7 +197,7 @@
       </div>
       <div class="roster hidden" id="viewerRoster" style="justify-content:center"></div>
       <div class="hidden" id="castPanel" style="margin-top:10px;border:2px solid #b7791f;background:#b7791f14;border-radius:12px;padding:12px">
-        <p style="font-weight:800;font-size:17px">📺 投到電視</p>
+        <p style="font-weight:800;font-size:17px">📺 投到電視 <button id="btnCloseCast" style="float:right;padding:6px 14px">收起 ▲</button></p>
         <p style="margin-top:6px">方法一（免費，推薦）：電視配對一次，之後按一下就投。電視第一次開啟下面這個網址、加入書籤，畫面會顯示一組電視代碼；在這裡輸入一次存起來，之後建立房間按「📺 投到電視」就直接送到電視，手機照常操作，不用再打網址。</p>
         <input id="tvUrl" readonly style="width:100%;margin-top:8px;padding:10px;font-size:15px" onclick="this.select()">
         <div class="row" style="margin-top:8px">
@@ -1450,6 +1450,10 @@ function openCastPanel(){
   panel.scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("btnCast").onclick=e=>{
+  if(!$("castPanel").classList.contains("hidden")){
+    $("castPanel").classList.add("hidden");
+    return;
+  }
   const code=savedTvCode();
   if(room&&code&&pushToTv(code)){
     openCastPanel();
@@ -1477,6 +1481,7 @@ $("btnTvPair").onclick=e=>{
   }
 };
 $("btnCopyCast").onclick=e=>copyText($("castLink").value,e.currentTarget);
+$("btnCloseCast").onclick=()=>$("castPanel").classList.add("hidden");
 // 網址帶 ?room=代碼 時自動以觀看模式加入；display=1 為電視大螢幕模式
 (function(){
   const q=new URLSearchParams(location.search);
