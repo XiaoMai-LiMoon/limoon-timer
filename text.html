@@ -29,7 +29,7 @@ footer{color:#8494ad;text-align:center;margin-top:20px;font-size:14px}
 </div>
 <p id="status"></p>
 <div id="qrBox"><div id="qr"></div><p>用別台裝置的相機掃這個 QR Code，就能拿到文字。</p></div>
-<footer>© 2026 LiMoon · v1.0.1</footer>
+<footer>© 2026 LiMoon · v1.0.2</footer>
 </main>
 <script>/**
  * Minified by jsDelivr using Terser v5.37.0.
@@ -72,7 +72,7 @@ $("btnClear").onclick=()=>{ta.value="";localStorage.removeItem("limoon-text");$(
 $("btnQr").onclick=()=>{
   if(!need())return;
   try{
-    qrcode.stringToBytes=qrcode.stringToBytesFuncs["UTF-8"];
+    qrcode.stringToBytes=str=>Array.from(new TextEncoder().encode(str));
     const qr=qrcode(0,"M");qr.addData(ta.value,"Byte");qr.make();
     $("qr").innerHTML=qr.createImgTag(8,16);
     $("qrBox").style.display="block";
