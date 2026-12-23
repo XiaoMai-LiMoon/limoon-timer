@@ -69,7 +69,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;padding:6px 0}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.0.2 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.0.3 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -255,11 +255,12 @@ function scoreFor(role,winner){
  if(winner==="good")return wolf?-8:6;
  return 0;
 }
-function applyJoin(names,tokens,seat,name,token){
+function applyJoin(names,tokens,seat,name,token,locked){
  names=Object.assign({},names);tokens=Object.assign({},tokens);
  let oldSeat=0;Object.keys(tokens).forEach(k=>{if(tokens[k]===token)oldSeat=+k;});
- if(names[seat]&&tokens[seat]&&tokens[seat]!==token)return {names,tokens,reject:true};
- if(names[seat]&&!tokens[seat]&&names[seat]!==name)return {names,tokens,reject:true};
+ if(locked&&oldSeat!==seat)return {names,tokens,reject:true,reason:"locked"};
+ if(names[seat]&&tokens[seat]&&tokens[seat]!==token)return {names,tokens,reject:true,reason:"occupied"};
+ if(names[seat]&&!tokens[seat]&&names[seat]!==name)return {names,tokens,reject:true,reason:"occupied"};
  let finalName=name,notice="";
  const dup=Object.keys(names).some(k=>+k!==seat&&+k!==oldSeat&&names[k]===name);
  if(dup){let i=2;while(Object.values(names).indexOf(name+"("+i+")")>=0)i++;
@@ -356,8 +357,8 @@ function onMsg(topic,payload){
  if(S.mode==="host"&&topic===topicCmd()){
    const key=m.token+"_"+m.t;if(seenCmd.has(key))return;seenCmd.add(key);
    if(m.type==="join"&&m.seat>=1&&m.seat<=seatCount()&&m.name&&m.token){
-     const r=applyJoin(S.names,S.seatTokens,m.seat,String(m.name).trim().slice(0,20),m.token);
-     if(r.reject){S.joinReject={token:m.token,seat:m.seat,t:Date.now()};publish();}
+     const r=applyJoin(S.names,S.seatTokens,m.seat,String(m.name).trim().slice(0,20),m.token,S.phase!=="setup");
+     if(r.reject){S.joinReject={token:m.token,seat:m.seat,reason:r.reason||"occupied",t:Date.now()};publish();}
      else{
        S.names=r.names;S.seatTokens=r.tokens;
        if(r.movedFrom){delete S.playerVotes.sheriff[r.movedFrom];delete S.playerVotes.exile[r.movedFrom];}
@@ -366,9 +367,12 @@ function onMsg(topic,payload){
      }
    }
    if(m.type==="leave"&&m.seat&&m.token){
+     if(S.phase!=="setup"){S.joinNotice={token:m.token,text:"開局後座位已鎖定，不能離開座位。特殊狀況請找法官處理。",t:Date.now()};publish();}
+     else{
      const r=applyLeave(S.names,S.seatTokens,m.seat,m.token);
      if(r.left){S.names=r.names;S.seatTokens=r.tokens;
        delete S.playerVotes.sheriff[m.seat];delete S.playerVotes.exile[m.seat];render();}
+     }
    }
    if(m.type==="vote"&&S.voteOpen&&m.seat&&m.kind===S.voteOpen&&m.round===S.voteRound&&S.seatTokens[m.seat]===m.token){S.playerVotes[m.kind][m.seat]=m.target;render();}
  }
@@ -377,7 +381,7 @@ function onMsg(topic,payload){
    if(pub.joinReject&&pub.joinReject.token===me.token&&pub.joinReject.t>me.lastNoticeT){
      me.lastNoticeT=pub.joinReject.t;
      if(me.seat===pub.joinReject.seat){me.seat=0;me.vote=undefined;saveMe();}
-     alert("這個座位已經有人了，請選其他空位。");
+     alert(pub.joinReject.reason==="locked"?"開局後座位已鎖定，不能換座位或新入座。重連請用原裝置回原座位，特殊狀況找法官。":"這個座位已經有人了，請選其他空位。");
    }
    if(pub.joinNotice&&pub.joinNotice.token===me.token&&pub.joinNotice.t>me.lastNoticeT){
      me.lastNoticeT=pub.joinNotice.t;alert(pub.joinNotice.text);
@@ -504,6 +508,13 @@ function copyText(t){if(navigator.clipboard)navigator.clipboard.writeText(t).the
 function pickBoard(id){S.boardId=id;render();}
 function customAdj(r,d){S.customRoles[r]=Math.max(0,Math.min(8,(S.customRoles[r]||0)+d));render();}
 function setName(s,v){v=v.trim();if(v)S.names[s]=v;else{delete S.names[s];delete S.seatTokens[s];}save();publish();}
+function kickSeat(s){
+ if(!confirm("法官清除 "+s+"號座位？姓名與投票會清掉，該玩家需重新入座（開局後需法官處理）。"))return;
+ pushUndo("法官清座位 "+s+"號");
+ delete S.names[s];delete S.seatTokens[s];
+ delete S.playerVotes.sheriff[s];delete S.playerVotes.exile[s];
+ render();
+}
 function clearSeats(){
  if(!confirm("清空全部座位？所有玩家姓名與投票都會清掉，玩家需重新入座。"))return;
  pushUndo("清空全部座位");
@@ -751,6 +762,7 @@ function renderDay(){
      +(dead?'<div class="bad-t">已出局</div>':"")
      +'<div><button class="sec" style="padding:7px 10px;font-size:15px" onclick="toggleAlive('+i+')">'+(dead?"恢復":"標記出局")+"</button>"
      +(S.sheriff!==i&&!dead?'<button class="sec" style="padding:7px 10px;font-size:15px" onclick="setSheriff('+i+')">給警徽</button>':"")
+     +(nameOf(i)?'<button class="danger" style="padding:7px 10px;font-size:15px" onclick="kickSeat('+i+')">清座位</button>':"")
      +"</div></div>";
  }
  h+="</div>";
@@ -980,6 +992,7 @@ function openMenu(){
   +'<button class="sec" onclick="openVoteRoom()">📱 投票房間（QR）</button>'
   +'<button class="sec" onclick="closePanel();if(S.phase!==\'setup\'){S.phase=\'recap\';render();}else alert(\'開局後才有覆盤\')">📋 覆盤</button>'
   +'<button class="sec" onclick="closePanel();window.open(\'index.html\',\'_blank\')">⏱ 發言計時器</button>'
+  +'<button class="sec" onclick="closePanel();clearSeats()">🧹 清空全部座位（法官）</button>'
   +'<button class="danger" onclick="leaveGame()">🚪 離開／完全重置</button></div>');
 }
 function leaveGame(){
@@ -1082,8 +1095,12 @@ function renderPlayer(){
      }
      h+="</div>";
    }else h+='<p class="mut">等待主持人連線…</p>';
-   h+='<div class="row"><button class="sec" onclick="changeSeat()">換座位</button>'
-     +'<button class="danger" onclick="leaveSeat()">離開座位</button></div>';
+   if(pub&&pub.phase==="setup"){
+     h+='<div class="row"><button class="sec" onclick="changeSeat()">換座位</button>'
+       +'<button class="danger" onclick="leaveSeat()">離開座位</button></div>';
+   }else if(pub){
+     h+='<p class="mut">🔒 開局後座位鎖定，不能換座位或離開座位。斷線重連會自動回原座位。</p>';
+   }
  }
  h+="</div>";
  $("app").innerHTML=h;
