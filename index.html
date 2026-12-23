@@ -81,6 +81,7 @@
   .cntrow .stepper{width:100%}
   .cntrow .stepper button{width:64px;font-size:20px;padding:9px 0}
   .cntrow .stepper .val{flex:1;font-size:19px}
+  .cntrow .stepper button:disabled{opacity:.35;cursor:not-allowed}
   .roster{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .chip{padding:6px 9px;border-radius:99px;font-size:13px;background:var(--card2);border:1px solid var(--border);
     min-height:32px}
@@ -275,7 +276,7 @@
         <summary id="rotSummary">🔄 輪流設定（12 人 · 第 1 位開始 · 順序）</summary>
         <div class="foldbody">
           <div class="cntrow">
-            <p class="label">玩家人數（照號碼輪流）</p>
+            <p class="label">玩家人數（8～15 人，預設 12 人，照號碼輪流）</p>
             <div class="stepper">
               <button id="cntMinus" aria-label="減少人數">−</button>
               <div class="val" id="cntVal">12 人</div>
@@ -343,7 +344,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.8 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.9 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -487,7 +488,9 @@ const S={ // 計時狀態（主持端為權威來源；觀看端由訊息更新�
   running:false, endsAt:null, remainMs:90000,
   rot:true, players:[], cur:0, finished:false, dir:1  // 輪流計時；dir 1=順序 -1=逆序（預設由開頭號碼決定，主持人可手動切換）
 };
-let playerCount=12, startAt=1; // 主持端輪流設定（不需同步的部份）
+const PLAYER_COUNT_MIN=8, PLAYER_COUNT_MAX=15, PLAYER_COUNT_DEFAULT=12;
+function clampPlayerCount(n){const v=Math.round(Number(n));return Math.max(PLAYER_COUNT_MIN,Math.min(PLAYER_COUNT_MAX,Number.isFinite(v)?v:PLAYER_COUNT_DEFAULT));}
+let playerCount=PLAYER_COUNT_DEFAULT, startAt=1; // 主持端輪流設定（不需同步的部份）；人數預設 12、最少 8、最多 15
 let dirManual=false; // 主持人手動切換過方向後以手動為準，直到重新選開頭號碼才回到預設
 let soundOn=true, vibrateOn=true, alertedFor=null, audioCtx=null, wakeLock=null;
 const SOUND_IDS=["soft","beep","bell","chime","electronic","none"];
@@ -670,7 +673,10 @@ function render(){
     $("rotCard").classList.toggle("hidden",!S.rot);
     $("btnPrev").classList.toggle("hidden",!S.rot);
     $("durLabel").textContent=S.rot?"每位發言時間（秒）":"發言時間（秒）";
+    playerCount=clampPlayerCount(playerCount);
     $("cntVal").textContent=playerCount+" 人";
+    $("cntMinus").disabled=playerCount<=PLAYER_COUNT_MIN;
+    $("cntPlus").disabled=playerCount>=PLAYER_COUNT_MAX;
     $("btnDirFwd").classList.toggle("sel",S.dir>0);
     $("btnDirRev").classList.toggle("sel",S.dir<0);
     $("dirToggleBox").classList.toggle("hidden",!S.rot);
@@ -1170,6 +1176,7 @@ function restartRound(autoStart){
   syncSpeakerFromCur();hostChanged();
 }
 function rebuildPlayers(){
+  playerCount=clampPlayerCount(playerCount);
   const old=S.players; // 調整人數不清除加時標記：同號碼的累計秒數與次數保留
   S.players=makePlayers(playerCount);
   S.players.forEach((p,i)=>{if(old[i]){p.ext=old[i].ext||0;p.extCount=old[i].extCount||0;}});
@@ -1214,8 +1221,8 @@ $("btnModeSingle").onclick=()=>{
   S.running=false;S.endsAt=null;S.total=S.duration;S.remainMs=S.duration*1000;alertedFor=null;
   hostChanged();
 };
-$("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);dirManual=false;rebuildPlayers();restartRound(false);};
-$("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
+$("cntMinus").onclick=()=>{playerCount=clampPlayerCount(playerCount-1);dirManual=false;rebuildPlayers();restartRound(false);};
+$("cntPlus").onclick=()=>{playerCount=clampPlayerCount(playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
 /* 選開頭號碼＝立刻由這位開始新一輪（跟隨機一樣即刻生效並同步給觀看端，
    不再只有還沒開始時才生效）；方向回到預設：單數順序、雙數逆序，
    之後仍可手動切換方向。出局者不能選為開始（號碼灰掉停用，隨機也只抽未出局）。 */
