@@ -69,7 +69,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;padding:6px 0}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.0.1 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.0.2 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -255,6 +255,25 @@ function scoreFor(role,winner){
  if(winner==="good")return wolf?-8:6;
  return 0;
 }
+function applyJoin(names,tokens,seat,name,token){
+ names=Object.assign({},names);tokens=Object.assign({},tokens);
+ let oldSeat=0;Object.keys(tokens).forEach(k=>{if(tokens[k]===token)oldSeat=+k;});
+ if(names[seat]&&tokens[seat]&&tokens[seat]!==token)return {names,tokens,reject:true};
+ if(names[seat]&&!tokens[seat]&&names[seat]!==name)return {names,tokens,reject:true};
+ let finalName=name,notice="";
+ const dup=Object.keys(names).some(k=>+k!==seat&&+k!==oldSeat&&names[k]===name);
+ if(dup){let i=2;while(Object.values(names).indexOf(name+"("+i+")")>=0)i++;
+   finalName=name+"("+i+")";notice="已有玩家叫「"+name+"」，你顯示為「"+finalName+"」";}
+ if(oldSeat&&oldSeat!==seat){delete names[oldSeat];delete tokens[oldSeat];}
+ names[seat]=finalName;tokens[seat]=token;
+ return {names,tokens,reject:false,movedFrom:(oldSeat&&oldSeat!==seat)?oldSeat:0,finalName,notice};
+}
+function applyLeave(names,tokens,seat,token){
+ names=Object.assign({},names);tokens=Object.assign({},tokens);
+ if(tokens[seat]!==token)return {names,tokens,left:false};
+ delete names[seat];delete tokens[seat];
+ return {names,tokens,left:true};
+}
 /*ENDLOGIC*/
 const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
 let mqtt=null,seenCmd=new Set();
@@ -262,7 +281,7 @@ const qs=new URLSearchParams(location.search);
 let S=null;
 function newState(){
  return {mode:"host",room:"",boardId:"wolfking",customRoles:{"預言家":1,"女巫":1,"獵人":1,"守衛":1,"平民":4,"狼人":4},
- rules:Object.assign({},DEFAULT_RULES),phase:"setup",night:1,step:0,names:{},identity:{},alive:{},
+ rules:Object.assign({},DEFAULT_RULES),phase:"setup",night:1,step:0,names:{},seatTokens:{},joinReject:null,joinNotice:null,identity:{},alive:{},
  sheriff:0,idiotFlipped:{},potions:{save:true,poison:true},lastGuard:0,lastCharm:0,
  act:{},events:[],voteOpen:null,voteRound:0,playerVotes:{sheriff:{},exile:{}},voteText:{sheriff:"",exile:""},voteResult:{sheriff:"",exile:""},candidates:[],winner:null,mvp:0,statsSaved:false,
  voice:true,autoVoice:false,msg:"",dayLog:[]};
@@ -274,8 +293,10 @@ if(!S.playerVotes||typeof S.playerVotes.sheriff!=="object"||typeof S.playerVotes
 if(!S.voteText||typeof S.voteText!=="object")S.voteText={sheriff:"",exile:""};
 if(!S.voteResult||typeof S.voteResult!=="object")S.voteResult={sheriff:"",exile:""};
 if(typeof S.voteRound!=="number")S.voteRound=0;
-let me={seat:0,name:"",token:localStorage.getItem("limoon_mc_token")||Math.random().toString(36).slice(2,10)};
+if(!S.seatTokens||typeof S.seatTokens!=="object")S.seatTokens={};
+let me={seat:0,name:"",token:localStorage.getItem("limoon_mc_token")||Math.random().toString(36).slice(2,10),reclaimed:false,lastNoticeT:0};
 localStorage.setItem("limoon_mc_token",me.token);
+function saveMe(){try{localStorage.setItem("limoon_mc_me",JSON.stringify({room:S.room,seat:me.seat,name:me.name}));}catch(e){}}
 let pub=null; // player-mode public state
 function board(){return BOARDS.find(b=>b.id===S.boardId)||BOARDS[0];}
 function curRoles(){const b=board();if(b.custom){const a=[];Object.keys(S.customRoles).forEach(r=>{for(let i=0;i<S.customRoles[r];i++)a.push(r);});return a;}return boardRoles(b);}
@@ -327,19 +348,43 @@ function publish(){
  if(!mqtt||S.mode!=="host"||!S.room)return;
  const p={t:Date.now(),phase:S.phase,night:S.night,names:S.names,alive:S.alive,sheriff:S.sheriff,
   voteOpen:S.voteOpen,voteRound:S.voteRound,candidates:S.candidates,msg:S.msg,seats:seatCount(),board:board().name,
-  recap:S.phase==="recap"?{winner:S.winner,identity:S.identity}:null};
+  recap:S.phase==="recap"?{winner:S.winner,identity:S.identity}:null,joinReject:S.joinReject,joinNotice:S.joinNotice};
  mqtt.publish(topicState(),JSON.stringify(p),true);
 }
 function onMsg(topic,payload){
  let m;try{m=JSON.parse(payload);}catch(e){return;}
  if(S.mode==="host"&&topic===topicCmd()){
    const key=m.token+"_"+m.t;if(seenCmd.has(key))return;seenCmd.add(key);
-   if(m.type==="join"&&m.seat>=1&&m.seat<=seatCount()){
-     if(!S.names[m.seat]||S.names[m.seat]===m.name){S.names[m.seat]=m.name;render();publish();}
+   if(m.type==="join"&&m.seat>=1&&m.seat<=seatCount()&&m.name&&m.token){
+     const r=applyJoin(S.names,S.seatTokens,m.seat,String(m.name).trim().slice(0,20),m.token);
+     if(r.reject){S.joinReject={token:m.token,seat:m.seat,t:Date.now()};publish();}
+     else{
+       S.names=r.names;S.seatTokens=r.tokens;
+       if(r.movedFrom){delete S.playerVotes.sheriff[r.movedFrom];delete S.playerVotes.exile[r.movedFrom];}
+       if(r.notice)S.joinNotice={token:m.token,text:r.notice,t:Date.now()};
+       render();
+     }
    }
-   if(m.type==="vote"&&S.voteOpen&&m.seat&&m.kind===S.voteOpen&&m.round===S.voteRound){S.playerVotes[m.kind][m.seat]=m.target;render();}
+   if(m.type==="leave"&&m.seat&&m.token){
+     const r=applyLeave(S.names,S.seatTokens,m.seat,m.token);
+     if(r.left){S.names=r.names;S.seatTokens=r.tokens;
+       delete S.playerVotes.sheriff[m.seat];delete S.playerVotes.exile[m.seat];render();}
+   }
+   if(m.type==="vote"&&S.voteOpen&&m.seat&&m.kind===S.voteOpen&&m.round===S.voteRound&&S.seatTokens[m.seat]===m.token){S.playerVotes[m.kind][m.seat]=m.target;render();}
  }
- if(S.mode==="player"&&topic===topicState()){pub=m;renderPlayer();}
+ if(S.mode==="player"&&topic===topicState()){
+   pub=m;
+   if(pub.joinReject&&pub.joinReject.token===me.token&&pub.joinReject.t>me.lastNoticeT){
+     me.lastNoticeT=pub.joinReject.t;
+     if(me.seat===pub.joinReject.seat){me.seat=0;me.vote=undefined;saveMe();}
+     alert("這個座位已經有人了，請選其他空位。");
+   }
+   if(pub.joinNotice&&pub.joinNotice.token===me.token&&pub.joinNotice.t>me.lastNoticeT){
+     me.lastNoticeT=pub.joinNotice.t;alert(pub.joinNotice.text);
+   }
+   if(me.seat&&me.name&&!me.reclaimed){me.reclaimed=true;cmd({type:"join",seat:me.seat,name:me.name});}
+   renderPlayer();
+ }
 }
 function cmd(m){m.token=me.token;m.t=Date.now();if(mqtt)mqtt.publish(topicCmd(),JSON.stringify(m),false);}
 /* ---------- 共用 UI ---------- */
@@ -428,9 +473,13 @@ function renderSetup(){
  h+="</div>";
  h+='<div class="card"><h2>玩家姓名（選填）</h2><p class="mut">玩家掃 QR 入座後姓名自動同步；斷線可手改。</p><div class="names">';
  for(let i=1;i<=seatCount();i++)h+='<label><b>'+i+'號</b><input value="'+esc(nameOf(i))+'" onchange="setName('+i+',this.value)" placeholder="（選填）"></label>';
- h+="</div></div>";
+ h+="</div>";
+ const seenNames={},dupNames=[];
+ Object.values(S.names).forEach(n=>{if(n&&seenNames[n])dupNames.push(n);seenNames[n]=1;});
+ if(dupNames.length)h+='<p class="warn-t">⚠️ 有重複姓名：'+esc(dupNames.join("、"))+'。玩家入座時重複名字會自動加 (2)、(3) 區分；舊房間殘留可按下方清空。</p>';
+ h+='<button class="danger" onclick="clearSeats()">🧹 清空全部座位（姓名與投票）</button></div>';
  if(S.room)h+=voteRoomCard();
- h+='<div class="card"><div class="row"><button class="sec" onclick="createRoom()">'+(S.room?"重新建房":"建立投票房間（QR）")+'</button>'
+ h+='<div class="card"><div class="row"><button class="sec" onclick="createRoom()">'+(S.room?"重新建房（清空座位）":"建立投票房間（QR）")+'</button>'
    +'<button class="good" onclick="startGame()">▶ 開新一局 · '+esc(b.name)+"</button></div>"
    +'<p class="mut">實體牌先發好。開局後進第 1 夜，法官跟著口令逐角色登記號碼。</p></div>';
  $("app").innerHTML=h;
@@ -454,11 +503,22 @@ function drawQR(){
 function copyText(t){if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert("已複製"));else prompt("複製這段：",t);}
 function pickBoard(id){S.boardId=id;render();}
 function customAdj(r,d){S.customRoles[r]=Math.max(0,Math.min(8,(S.customRoles[r]||0)+d));render();}
-function setName(s,v){S.names[s]=v.trim();save();publish();}
+function setName(s,v){v=v.trim();if(v)S.names[s]=v;else{delete S.names[s];delete S.seatTokens[s];}save();publish();}
+function clearSeats(){
+ if(!confirm("清空全部座位？所有玩家姓名與投票都會清掉，玩家需重新入座。"))return;
+ pushUndo("清空全部座位");
+ S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};S.candidates=[];
+ render();
+}
 function createRoom(){
+ const hasSeats=Object.keys(S.names).length>0;
+ if(S.room&&hasSeats&&!confirm("重新建房會清空目前座位與姓名，確定？"))return;
+ pushUndo("建立新房間");
  const chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let code="";
  for(let i=0;i<4;i++)code+=chars[Math.floor(Math.random()*chars.length)];
- S.room=code;connectMQTT();if(mqtt){mqtt.subscribe(topicCmd());}
+ S.room=code;S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};
+ S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};S.candidates=[];S.voteOpen=null;
+ connectMQTT();if(mqtt){mqtt.subscribe(topicCmd());mqtt.subscribe(topicState());}
  render();
 }
 function startGame(){
@@ -867,7 +927,7 @@ function renderRecap(){
  h+="</div>";
  h+='<div class="card"><h2>流程時間軸</h2><div class="log">'+esc(S.events.join("\n"))+"</div>";
  h+='<details><summary>詳細夜晚記錄</summary><div class="log">'+esc(S.events.filter(e=>/夜：/.test(e)).join("\n")||"無")+"</div></details></div>";
- h+='<div class="card"><div class="row"><button class="good" onclick="nextGame()">▶ 下一局（保留房間與姓名）</button>'
+ h+='<div class="card"><div class="row"><button class="good" onclick="nextGame()">▶ 下一局（可選保留或清空座位）</button>'
    +'<button class="sec" onclick="S.phase=\'setup\';render()">回板子選擇</button></div></div>';
  $("app").innerHTML=h;
 }
@@ -903,9 +963,11 @@ function saveStats(){
  S.statsSaved=true;render();
 }
 function nextGame(){
+ const keep=confirm("下一局保留玩家姓名與座位？\n按「確定」保留；按「取消」清空座位，玩家重新入座。");
  pushUndo("下一局");
- const names=S.names,room=S.room,boardId=S.boardId,custom=S.customRoles,rules=S.rules;
- S=Object.assign(newState(),{names,room,boardId,customRoles:custom,rules,voice:S.voice});
+ const room=S.room,boardId=S.boardId,custom=S.customRoles,rules=S.rules;
+ S=Object.assign(newState(),{room,boardId,customRoles:custom,rules,voice:S.voice,
+   names:keep?S.names:{},seatTokens:keep?S.seatTokens:{}});
  render();
 }
 /* ---------- 選單 / 面板 ---------- */
@@ -923,6 +985,7 @@ function openMenu(){
 function leaveGame(){
  if(!confirm("確定離開並清除本局？（可用倒退救回）"))return;
  pushUndo("離開／完全重置");
+ S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};S.msg="主持人已關閉房間";publish();
  localStorage.removeItem("limoon_mc_host");S=newState();closePanel();render();
 }
 function openVoteRoom(){
@@ -983,7 +1046,8 @@ function renderPlayer(){
    h+='<p class="mut">填好名字後點空座位入座。已佔座位不可點。</p><div class="grid6">';
    for(let i=1;i<=seats;i++){
      const taken=pub&&pub.names&&pub.names[i];
-     h+='<button class="seatbtn'+(taken?" occ":"")+'" '+(taken?"disabled":"")+' onclick="joinSeat('+i+')">'+i+(taken?'<small>'+esc(taken)+"</small>":"<small>空位</small>")+"</button>";
+     const mine=taken&&me.name&&taken===me.name;
+     h+='<button class="seatbtn'+(taken&&!mine?" occ":"")+'" '+((taken&&!mine)?"disabled":"")+' onclick="joinSeat('+i+')">'+i+(taken?'<small>'+esc(taken)+(mine?"（你）":"")+"</small>":"<small>空位</small>")+"</button>";
    }
    h+="</div>";
  }else{
@@ -1018,7 +1082,8 @@ function renderPlayer(){
      }
      h+="</div>";
    }else h+='<p class="mut">等待主持人連線…</p>';
-   h+='<button class="sec" onclick="me.seat=0;me.vote=undefined;renderPlayer()">換座位</button>';
+   h+='<div class="row"><button class="sec" onclick="changeSeat()">換座位</button>'
+     +'<button class="danger" onclick="leaveSeat()">離開座位</button></div>';
  }
  h+="</div>";
  $("app").innerHTML=h;
@@ -1026,9 +1091,15 @@ function renderPlayer(){
 function joinSeat(seat){
  const n=($("myName").value||"").trim();
  if(!n){alert("先填顯示名稱。");return;}
- me.name=n;me.seat=seat;me.vote=undefined;
+ if(pub&&pub.names&&pub.names[seat]&&pub.names[seat]!==n){alert("這個座位已經有人了，請選其他空位。");return;}
+ me.name=n;me.seat=seat;me.vote=undefined;me.reclaimed=true;saveMe();
  cmd({type:"join",seat,name:n});
  renderPlayer();
+}
+function changeSeat(){me.seat=0;me.vote=undefined;saveMe();renderPlayer();}
+function leaveSeat(){
+ if(me.seat)cmd({type:"leave",seat:me.seat});
+ me.seat=0;me.vote=undefined;saveMe();renderPlayer();
 }
 function castVote(t){if(!pub||!pub.voteOpen)return;me.vote=t;cmd({type:"vote",kind:pub.voteOpen,round:pub.voteRound||0,seat:me.seat,target:t});renderPlayer();}
 /* ---------- 啟動 ---------- */
@@ -1038,6 +1109,8 @@ $("shotBtn").onclick=()=>{if(S.phase==="setup"){alert("開局後才有覆盤可�
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closePanel();});
 if(qs.get("room")){
  S.mode="player";S.room=qs.get("room").toUpperCase();
+ try{const savedMe=JSON.parse(localStorage.getItem("limoon_mc_me")||"null");
+   if(savedMe&&savedMe.room===S.room&&savedMe.seat){me.seat=savedMe.seat;me.name=savedMe.name||"";}}catch(e){}
  connectMQTT();if(mqtt)mqtt.subscribe(topicState());
  renderPlayer();
 }else{
