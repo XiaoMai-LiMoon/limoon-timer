@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>LiMoon 油耗與維修紀錄</title>
+<style>
+:root{--bg:#eef1f6;--surface:#fff;--surface2:#f4f6fa;--ink:#182233;--muted:#64748b;--line:#d8e0ec;--accent:#2563eb;--accent-soft:#dbeafe;--night:#1d2b45;--night-ink:#f5eeda;--good:#1e7d4f;--warn:#b45309;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1220;--surface:#16203a;--surface2:#1b2947;--ink:#eef2f9;--muted:#9fb0c9;--line:#2b3c5e;--accent:#60a5fa;--accent-soft:#1e3a5f;--night:#0a0f1c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;font-size:17px;line-height:1.5}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;font-weight:700}
+button:focus,input:focus,textarea:focus,select:focus{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.danger{color:var(--bad)}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px 40px}
+.topbar{position:sticky;top:0;z-index:20;background:var(--night);color:var(--night-ink);margin:0 -14px;padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:12px;padding-left:14px;padding-right:14px}
+.topbar h1{margin:0;font-size:1.35rem}
+.tabs{display:flex;gap:8px;margin-top:10px}
+.tabs button{flex:1;background:transparent;color:var(--night-ink);border-color:rgba(245,238,218,.35)}
+.tabs button[aria-selected="true"]{background:#e8b84b;color:#241a02;border-color:#e8b84b}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+.card h2{margin:0 0 10px;font-size:1.15rem}
+.note{color:var(--muted);font-size:.95rem}
+.warn{color:var(--warn);font-weight:700}
+label{display:block;font-weight:700;margin-top:12px}
+input,textarea,select{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);min-height:48px}
+textarea{min-height:90px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1;min-width:130px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btnrow button{flex:1}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{flex:1;min-width:100px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:1.35rem}
+.stat span{color:var(--muted);font-size:.9rem}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.item:first-of-type{border-top:0}
+.item .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:800}
+.item .sub{color:var(--muted)}
+.item .ops{display:flex;gap:8px;margin-top:8px}
+.item .ops button{min-height:38px;padding:4px 12px}
+.badge{display:inline-block;background:var(--accent-soft);border-radius:999px;padding:1px 10px;font-size:.88rem;font-weight:700}
+.bar-row{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:.92rem}
+.bar-row .d{width:92px;color:var(--muted)}
+.bar-track{flex:1;background:var(--surface2);border-radius:6px;height:18px;overflow:hidden}
+.bar-fill{background:var(--accent);height:18px;border-radius:6px}
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,15,28,.55);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:760px;max-height:92vh;max-height:92dvh;overflow:auto;border-radius:18px 18px 0 0;padding:18px}
+footer{text-align:center;color:var(--muted);margin-top:26px;font-size:.92rem}
+footer a{color:var(--accent)}
+.hidden{display:none!important}
+.check{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700}
+.check input{width:24px;height:24px;min-height:24px;margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="topbar">
+<h1>⛽ 油耗與維修紀錄</h1>
+<div class="tabs">
+<button id="tabFuel" aria-selected="true">加油紀錄</button>
+<button id="tabMaint" aria-selected="false">維修紀錄</button>
+</div>
+</div>
+
+<div class="card">
+<p class="note" style="margin:0">資料存在這台裝置的瀏覽器裡，換手機或清快取會不見。請定期到下方匯出備份檔案保存（可手動匯入 Google 試算表）。</p>
+</div>
+
+<section id="fuelPage">
+<div class="card">
+<h2>車輛</h2>
+<div id="noVehicle">
+<p>還沒有車輛。先新增第一台車，車名自己取、油品自己選。</p>
+<button class="primary" id="addVehicleBtn1" style="width:100%">＋ 新增第一台車</button>
+</div>
+<div id="hasVehicle" class="hidden">
+<label>目前車輛
+<select id="vehicleSelect"></select></label>
+<div class="btnrow">
+<button id="addVehicleBtn2">＋ 新增車輛</button>
+<button id="editVehicleBtn">編輯車輛</button>
+<button id="deleteVehicleBtn" class="danger">刪除車輛</button>
+</div>
+</div>
+</div>
+
+<div class="card" id="statsCard">
+<h2>統計（目前車輛）</h2>
+<div class="stats">
+<div class="stat"><b id="avgKml">—</b><span>平均油耗 km/L</span></div>
+<div class="stat"><b id="avgCost">—</b><span>每公里成本 元</span></div>
+<div class="stat"><b id="monthCost">—</b><span>本月油錢 元</span></div>
+</div>
+<div id="trend" style="margin-top:12px"></div>
+<p class="note">油耗從第二次加滿開始算；未加滿的公升會累計到下次加滿一起算。</p>
+</div>
+
+<div class="card">
+<h2 id="fuelFormTitle">新增加油紀錄</h2>
+<button id="invoiceBtn" style="width:100%">🧾 貼上發票 QR 文字帶入</button>
+<div class="row">
+<div><label>日期<input type="date" id="fDate"></label></div>
+<div><label>里程 km<input type="number" id="fMileage" inputmode="decimal" placeholder="例：123456"></label></div>
+</div>
+<div class="row">
+<div><label>公升 L<input type="number" id="fLiters" inputmode="decimal" step="0.01"></label></div>
+<div><label>金額 元<input type="number" id="fAmount" inputmode="decimal"></label></div>
+</div>
+<label>油品
+<select id="fFuelType">
+<option value="">請選擇</option>
+<option>92無鉛</option><option>95無鉛</option><option>98無鉛</option><option>柴油</option><option>其他</option>
+</select></label>
+<label class="check"><input type="checkbox" id="fNotFull"> 這次沒有加滿</label>
+<label>備註<input type="text" id="fNote" placeholder="可留空"></label>
+<div class="btnrow">
+<button class="primary" id="saveFuelBtn">儲存加油紀錄</button>
+<button id="cancelFuelBtn" class="hidden">取消編輯</button>
+</div>
+</div>
+
+<div class="card">
+<h2>加油明細</h2>
+<div id="fuelList"><p class="note">尚無紀錄。</p></div>
+</div>
+</section>
+
+<section id="maintPage" class="hidden">
+<div class="card">
+<h2>統計</h2>
+<div class="stats">
+<div class="stat"><b id="pendingCount">0</b><span>待處理維修</span></div>
+</div>
+<div id="equipStats" style="margin-top:10px"></div>
+</div>
+<div class="card">
+<h2 id="maintFormTitle">新增維修紀錄</h2>
+<div class="row">
+<div><label>日期<input type="date" id="mDate"></label></div>
+<div><label>狀態
+<select id="mStatus"><option>待處理</option><option>待零件</option><option>已完成</option></select></label></div>
+</div>
+<label>設備
+<input type="text" id="mEquip" list="equipList" placeholder="例：TOSHO Xana-100">
+<datalist id="equipList">
+<option value="TOSHO Xana-100"></option>
+<option value="TOSHO IRIS G2"></option>
+<option value="TSC 標籤印表機"></option>
+</datalist></label>
+<label>客戶<input type="text" id="mCustomer"></label>
+<label>故障情形<textarea id="mFault"></textarea></label>
+<label>處理方式<textarea id="mHandling"></textarea></label>
+<div class="btnrow">
+<button class="primary" id="saveMaintBtn">儲存維修紀錄</button>
+<button id="cancelMaintBtn" class="hidden">取消編輯</button>
+</div>
+</div>
+<div class="card">
+<h2>維修明細</h2>
+<label>搜尋關鍵字<input type="search" id="mSearch" placeholder="設備、客戶、故障…"></label>
+<div id="maintList" style="margin-top:8px"><p class="note">尚無紀錄。</p></div>
+</div>
+</section>
+
+<div class="card">
+<h2>備份匯出／匯入</h2>
+<p class="note">匯出檔案可存到 Google 雲端硬碟，或手動匯入 Google 試算表（檔案 → 匯入 → 上傳 CSV）。還原請用 JSON 備份檔匯入。</p>
+<div class="btnrow">
+<button id="exportJsonBtn">匯出備份 JSON</button>
+<button id="exportFuelCsvBtn">匯出加油 CSV</button>
+</div>
+<div class="btnrow">
+<button id="exportMaintCsvBtn">匯出維修 CSV</button>
+<button id="importBtn">匯入備份 JSON</button>
+</div>
+<input type="file" id="importFile" accept=".json,application/json" class="hidden">
+</div>
+
+<footer>
+<div>LiMoon 油耗與維修紀錄 v1.0.0</div>
+<div>© 2026 LiMoon ・ <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener">錯誤回報</a></div>
+</footer>
+</div>
+
+<div class="modal" id="vehicleModal">
+<div class="sheet">
+<h2 id="vehicleModalTitle">新增車輛</h2>
+<label>車名<input type="text" id="vName" placeholder="例：小鴨、機車"></label>
+<label>車牌（可空）<input type="text" id="vPlate"></label>
+<label>常用油品
+<select id="vFuelType">
+<option value="">請選擇</option>
+<option>92無鉛</option><option>95無鉛</option><option>98無鉛</option><option>柴油</option><option>其他</option>
+</select></label>
+<div class="btnrow">
+<button class="primary" id="saveVehicleBtn">儲存車輛</button>
+<button id="closeVehicleBtn">取消</button>
+</div>
+</div>
+</div>
+
+<div class="modal" id="invoiceModal">
+<div class="sheet">
+<h2>貼上發票 QR 文字</h2>
+<p>1. 用手機相機、LINE 掃碼或發票 App，掃電子發票<b>左邊</b> QR Code。<br>
+2. 複製掃到的文字。<br>
+3. 回來長按下方欄位貼上，按「解析並帶入」。</p>
+<label>發票 QR 文字<textarea id="invoiceText" placeholder="長按這裡貼上"></textarea></label>
+<p class="warn hidden" id="invoiceWarn"></p>
+<div class="btnrow">
+<button class="primary" id="parseInvoiceBtn">解析並帶入</button>
+<button id="closeInvoiceBtn">取消</button>
+</div>
+</div>
+</div>
+
+<script>
+var KEY='limoon-fuel-v1';
+var state=load();
+var editingFuelId=null, editingMaintId=null, editingVehicleId=null;
+
+function load(){
+  try{
+    var raw=localStorage.getItem(KEY);
+    if(raw){var s=JSON.parse(raw); if(s&&s.vehicles&&s.fuel&&s.maint) return s;}
+  }catch(e){}
+  return {vehicles:[],fuel:[],maint:[],currentVehicleId:null};
+}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert('儲存失敗：瀏覽器空間不足或被封鎖。請先匯出備份。');} }
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function pad(n){return (n<10?'0':'')+n;}
+function num(v){var n=parseFloat(v);return isNaN(n)?0:n;}
+function fmt(n,d){return Number(n).toFixed(d==null?2:d);}
+function currentVehicle(){
+  for(var i=0;i<state.vehicles.length;i++) if(state.vehicles[i].id===state.currentVehicleId) return state.vehicles[i];
+  return state.vehicles[0]||null;
+}
+
+/* tabs */
+function showTab(fuel){
+  $('fuelPage').className=fuel?'':'hidden';
+  $('maintPage').className=fuel?'hidden':'';
+  $('tabFuel').setAttribute('aria-selected',fuel?'true':'false');
+  $('tabMaint').setAttribute('aria-selected',fuel?'false':'true');
+}
+$('tabFuel').onclick=function(){showTab(true);};
+$('tabMaint').onclick=function(){showTab(false);};
+
+/* vehicles */
+function openVehicle(v){
+  editingVehicleId=v?v.id:null;
+  $('vehicleModalTitle').textContent=v?'編輯車輛':'新增車輛';
+  $('vName').value=v?v.name:'';
+  $('vPlate').value=v?(v.plate||''):'';
+  $('vFuelType').value=v?(v.fuelType||''):'';
+  $('vehicleModal').className='modal open';
+}
+function closeVehicle(){$('vehicleModal').className='modal';}
+$('addVehicleBtn1').onclick=function(){openVehicle(null);};
+$('addVehicleBtn2').onclick=function(){openVehicle(null);};
+$('editVehicleBtn').onclick=function(){var v=currentVehicle();if(v)openVehicle(v);};
+$('closeVehicleBtn').onclick=closeVehicle;
+$('saveVehicleBtn').onclick=function(){
+  var name=$('vName').value.replace(/^\s+|\s+$/g,'');
+  if(!name){alert('請填車名。');return;}
+  if(!$('vFuelType').value){alert('請選常用油品。');return;}
+  if(editingVehicleId){
+    for(var i=0;i<state.vehicles.length;i++) if(state.vehicles[i].id===editingVehicleId){
+      state.vehicles[i].name=name;state.vehicles[i].plate=$('vPlate').value;state.vehicles[i].fuelType=$('vFuelType').value;
+    }
+  }else{
+    var v={id:uid(),name:name,plate:$('vPlate').value,fuelType:$('vFuelType').value};
+    state.vehicles.push(v);state.currentVehicleId=v.id;
+  }
+  save();closeVehicle();render();
+};
+$('deleteVehicleBtn').onclick=function(){
+  var v=currentVehicle();if(!v)return;
+  var count=0;for(var i=0;i<state.fuel.length;i++)if(state.fuel[i].vehicleId===v.id)count++;
+  if(count>0){alert('這台車有 '+count+' 筆加油紀錄，不能刪除。先刪紀錄或保留車輛。');return;}
+  if(!confirm('確定刪除車輛「'+v.name+'」？'))return;
+  state.vehicles=state.vehicles.filter(function(x){return x.id!==v.id;});
+  state.currentVehicleId=state.vehicles.length?state.vehicles[0].id:null;
+  save();render();
+};
+$('vehicleSelect').onchange=function(){state.currentVehicleId=this.value;save();render();};
+
+/* fuel calc: full-to-full segments */
+function fuelOf(vid){
+  return state.fuel.filter(function(r){return r.vehicleId===vid;})
+    .sort(function(a,b){return a.mileage-b.mileage|| (a.date<b.date?-1:1);});
+}
+function segments(vid){
+  var list=fuelOf(vid),segs=[],base=null,liters=0,amount=0;
+  for(var i=0;i<list.length;i++){
+    var r=list[i];
+    if(!base){ if(!r.notFull) base=r; continue; }
+    liters+=num(r.liters);amount+=num(r.amount);
+    if(!r.notFull){
+      var km=r.mileage-base.mileage;
+      if(km>0&&liters>0) segs.push({date:r.date,km:km,liters:liters,amount:amount,kml:km/liters,costKm:amount/km,endId:r.id});
+      base=r;liters=0;amount=0;
+    }
+  }
+  return segs;
+}
+
+/* fuel form */
+function resetFuelForm(){
+  editingFuelId=null;$('fuelFormTitle').textContent='新增加油紀錄';
+  $('cancelFuelBtn').className='hidden';
+  $('fDate').value=today();$('fMileage').value='';$('fLiters').value='';$('fAmount').value='';
+  var v=currentVehicle();$('fFuelType').value=v?(v.fuelType||''):'';
+  $('fNotFull').checked=false;$('fNote').value='';
+}
+$('cancelFuelBtn').onclick=resetFuelForm;
+$('saveFuelBtn').onclick=function(){
+  var v=currentVehicle();
+  if(!v){alert('先新增一台車，才能記加油。');openVehicle(null);return;}
+  var rec={
+    id:editingFuelId||uid(),vehicleId:v.id,date:$('fDate').value,
+    mileage:num($('fMileage').value),liters:num($('fLiters').value),amount:num($('fAmount').value),
+    fuelType:$('fFuelType').value,notFull:$('fNotFull').checked,note:$('fNote').value
+  };
+  if(!rec.date||!rec.mileage||!rec.liters||!rec.amount){alert('日期、里程、公升、金額都要填。');return;}
+  if(!rec.fuelType){alert('請選油品。');return;}
+  if(editingFuelId){
+    for(var i=0;i<state.fuel.length;i++)if(state.fuel[i].id===editingFuelId)state.fuel[i]=rec;
+  }else state.fuel.push(rec);
+  save();resetFuelForm();render();
+  alert('已儲存。');
+};
+
+/* invoice QR text parse (left QR) */
+function parseInvoice(text){
+  text=String(text||'').replace(/^\s+|\s+$/g,'');
+  var m=text.match(/^([A-Z]{2}\d{8})(\d{3})(\d{2})(\d{2})\d{4}([0-9a-fA-F]{8})([0-9a-fA-F]{8})/);
+  if(!m) return null;
+  var year=parseInt(m[2],10)+1911;
+  var date=year+'-'+m[3]+'-'+m[4];
+  var total=parseInt(m[6],16);
+  var parts=text.split(':');
+  var liters=0,unit=0,itemName='',bestDiff=Infinity;
+  for(var i=1;i<parts.length-2;i++){
+    var q=parseFloat(parts[i+1]),p=parseFloat(parts[i+2]);
+    if(parts[i]&&parts[i].indexOf('*')<0&&!isNaN(q)&&!isNaN(p)&&q>0&&p>0&&String(parts[i+1]).match(/^\d+(\.\d+)?$/)&&String(parts[i+2]).match(/^\d+(\.\d+)?$/)){
+      var diff=Math.abs(q*p-total);
+      if(diff<bestDiff){bestDiff=diff;itemName=parts[i];liters=q;unit=p;}
+    }
+  }
+  var fuelType='';
+  var probe=itemName;
+  if(/九二|92/.test(probe))fuelType='92無鉛';
+  else if(/九五|95/.test(probe))fuelType='95無鉛';
+  else if(/九八|98/.test(probe))fuelType='98無鉛';
+  else if(/柴/.test(probe))fuelType='柴油';
+  if(!liters&&unit>0)liters=total/unit;
+  return {invoiceNo:m[1],date:date,total:total,liters:liters,unit:unit,itemName:itemName,fuelType:fuelType};
+}
+$('invoiceBtn').onclick=function(){
+  if(!currentVehicle()){alert('先新增一台車，才能帶入發票。');openVehicle(null);return;}
+  $('invoiceWarn').className='warn hidden';$('invoiceModal').className='modal open';
+};
+$('closeInvoiceBtn').onclick=function(){$('invoiceModal').className='modal';};
+$('parseInvoiceBtn').onclick=function(){
+  var r=parseInvoice($('invoiceText').value);
+  var warn=$('invoiceWarn');
+  if(!r){
+    warn.textContent='解析不到。這可能不是左邊 QR，或文字不完整。請掃左邊 QR 後完整複製再貼。';
+    warn.className='warn';return;
+  }
+  var dup=false;
+  for(var i=0;i<state.fuel.length;i++) if(state.fuel[i].note&&state.fuel[i].note.indexOf(r.invoiceNo)>=0) dup=true;
+  $('fDate').value=r.date;
+  if(r.liters)$('fLiters').value=fmt(r.liters,2);
+  $('fAmount').value=r.total;
+  if(r.fuelType)$('fFuelType').value=r.fuelType;
+  $('fNote').value='發票 '+r.invoiceNo;
+  $('invoiceModal').className='modal';
+  $('fMileage').focus();
+  if(dup)alert('注意：發票 '+r.invoiceNo+' 好像已經記過了，請確認不要重複儲存。');
+  else if(!r.fuelType)alert('已帶入日期、公升、金額。品名看不出油品，請確認油品欄位，再補里程。');
+  else alert('已帶入，補里程就能儲存。');
+};
+
+/* maintenance */
+function resetMaintForm(){
+  editingMaintId=null;$('maintFormTitle').textContent='新增維修紀錄';
+  $('cancelMaintBtn').className='hidden';
+  $('mDate').value=today();$('mStatus').value='待處理';$('mEquip').value='';
+  $('mCustomer').value='';$('mFault').value='';$('mHandling').value='';
+}
+$('cancelMaintBtn').onclick=resetMaintForm;
+$('saveMaintBtn').onclick=function(){
+  var rec={id:editingMaintId||uid(),date:$('mDate').value,status:$('mStatus').value,
+    equip:$('mEquip').value,customer:$('mCustomer').value,fault:$('mFault').value,handling:$('mHandling').value};
+  if(!rec.date||!rec.equip){alert('日期和設備要填。');return;}
+  if(editingMaintId){for(var i=0;i<state.maint.length;i++)if(state.maint[i].id===editingMaintId)state.maint[i]=rec;}
+  else state.maint.push(rec);
+  save();resetMaintForm();render();alert('已儲存。');
+};
+$('mSearch').oninput=render;
+
+/* export / import */
+function download(name,content,type){
+  var blob=new Blob([content],{type:type||'text/plain;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function csvCell(v){v=String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"';}
+function vehicleName(id){for(var i=0;i<state.vehicles.length;i++)if(state.vehicles[i].id===id)return state.vehicles[i].name;return '';}
+$('exportJsonBtn').onclick=function(){
+  download('limoon-fuel-backup-'+today()+'.json',JSON.stringify(state,null,2),'application/json');
+};
+$('exportFuelCsvBtn').onclick=function(){
+  var rows=[['車輛','日期','里程km','公升L','金額元','油品','未加滿','備註']];
+  var list=state.fuel.slice().sort(function(a,b){return a.date<b.date?-1:1;});
+  for(var i=0;i<list.length;i++){var r=list[i];
+    rows.push([vehicleName(r.vehicleId),r.date,r.mileage,r.liters,r.amount,r.fuelType,r.notFull?'是':'',r.note||'']);}
+  download('limoon-fuel-'+today()+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n'),'text/csv;charset=utf-8');
+};
+$('exportMaintCsvBtn').onclick=function(){
+  var rows=[['日期','設備','客戶','故障情形','處理方式','狀態']];
+  var list=state.maint.slice().sort(function(a,b){return a.date<b.date?-1:1;});
+  for(var i=0;i<list.length;i++){var r=list[i];
+    rows.push([r.date,r.equip,r.customer,r.fault,r.handling,r.status]);}
+  download('limoon-maintenance-'+today()+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n'),'text/csv;charset=utf-8');
+};
+$('importBtn').onclick=function(){$('importFile').click();};
+$('importFile').onchange=function(){
+  var f=this.files&&this.files[0];this.value='';
+  if(!f)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var s=JSON.parse(reader.result);
+      if(!s||!s.vehicles||!s.fuel||!s.maint)throw new Error('bad');
+      if(!confirm('匯入會取代目前全部資料（車輛 '+s.vehicles.length+' 台、加油 '+s.fuel.length+' 筆、維修 '+s.maint.length+' 筆），確定？'))return;
+      state=s;save();resetFuelForm();resetMaintForm();render();alert('匯入完成。');
+    }catch(e){alert('匯入失敗：這不是有效的備份 JSON 檔。');}
+  };
+  reader.readAsText(f);
+};
+
+/* render */
+function render(){
+  var v=currentVehicle();
+  $('noVehicle').className=v?'hidden':'';
+  $('hasVehicle').className=v?'':'hidden';
+  var sel=$('vehicleSelect');sel.innerHTML='';
+  for(var i=0;i<state.vehicles.length;i++){
+    var o=document.createElement('option');o.value=state.vehicles[i].id;
+    o.textContent=state.vehicles[i].name+(state.vehicles[i].plate?'（'+state.vehicles[i].plate+'）':'');
+    sel.appendChild(o);
+  }
+  if(v){sel.value=v.id;state.currentVehicleId=v.id;}
+
+  /* stats */
+  var segs=v?segments(v.id):[];
+  if(segs.length){
+    var km=0,lit=0,amt=0;
+    for(var j=0;j<segs.length;j++){km+=segs[j].km;lit+=segs[j].liters;amt+=segs[j].amount;}
+    $('avgKml').textContent=fmt(km/lit,2);
+    $('avgCost').textContent=fmt(amt/km,2);
+  }else{$('avgKml').textContent='—';$('avgCost').textContent='—';}
+  var now=new Date(),ym=now.getFullYear()+'-'+pad(now.getMonth()+1),month=0;
+  if(v){var fl=fuelOf(v.id);for(var k=0;k<fl.length;k++)if(fl[k].date.indexOf(ym)===0)month+=num(fl[k].amount);}
+  $('monthCost').textContent=month?fmt(month,0):'—';
+
+  var trend=$('trend');
+  if(segs.length){
+    var recent=segs.slice(-8),max=0;
+    for(var t=0;t<recent.length;t++)if(recent[t].kml>max)max=recent[t].kml;
+    var html='<b>油耗趨勢（km/L）</b>';
+    for(var t2=0;t2<recent.length;t2++){
+      html+='<div class="bar-row"><span class="d">'+esc(recent[t2].date)+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.round(recent[t2].kml/max*100)+'%"></div></div><b>'+fmt(recent[t2].kml,2)+'</b></div>';
+    }
+    trend.innerHTML=html;
+  }else trend.innerHTML='<p class="note">加滿兩次後這裡會顯示油耗趨勢。</p>';
+
+  /* fuel list */
+  var listEl=$('fuelList');
+  if(!v){listEl.innerHTML='<p class="note">先新增車輛。</p>';}
+  else{
+    var list=fuelOf(v.id).reverse();
+    var segByEnd={};for(var s2=0;s2<segs.length;s2++)segByEnd[segs[s2].endId]=segs[s2];
+    if(!list.length)listEl.innerHTML='<p class="note">尚無紀錄。</p>';
+    else{
+      var h='';
+      for(var n=0;n<list.length;n++){var r=list[n];var sg=segByEnd[r.id];
+        h+='<div class="item"><div class="head"><span>'+esc(r.date)+' ・ '+esc(r.mileage)+' km</span><span>'+esc(r.amount)+' 元</span></div>'
+          +'<div class="sub">'+esc(r.liters)+' L ・ '+esc(r.fuelType)+(r.notFull?' ・ <span class="badge">未加滿</span>':'')
+          +(sg?' ・ 油耗 <b>'+fmt(sg.kml,2)+' km/L</b> ・ '+fmt(sg.costKm,2)+' 元/km':'')
+          +(r.note?'<br>'+esc(r.note):'')+'</div>'
+          +'<div class="ops"><button data-edit-fuel="'+r.id+'">編輯</button><button class="danger" data-del-fuel="'+r.id+'">刪除</button></div></div>';
+      }
+      listEl.innerHTML=h;
+    }
+  }
+
+  /* maintenance */
+  var pending=0,equipCount={};
+  for(var m=0;m<state.maint.length;m++){
+    if(state.maint[m].status!=='已完成')pending++;
+    equipCount[state.maint[m].equip]=(equipCount[state.maint[m].equip]||0)+1;
+  }
+  $('pendingCount').textContent=pending;
+  var eq=Object.keys(equipCount).sort(function(a,b){return equipCount[b]-equipCount[a];}).slice(0,5);
+  $('equipStats').innerHTML=eq.length?'<span class="note">常修設備：</span>'+eq.map(function(e){return '<span class="badge">'+esc(e)+' ×'+equipCount[e]+'</span>';}).join(' '):'';
+
+  var q=($('mSearch').value||'').toLowerCase();
+  var mlist=state.maint.slice().sort(function(a,b){return a.date<b.date?1:-1;})
+    .filter(function(r){return !q||(r.equip+' '+r.customer+' '+r.fault+' '+r.handling+' '+r.status).toLowerCase().indexOf(q)>=0;});
+  var mEl=$('maintList');
+  if(!mlist.length)mEl.innerHTML='<p class="note">尚無紀錄。</p>';
+  else{
+    var mh='';
+    for(var x=0;x<mlist.length;x++){var mr=mlist[x];
+      mh+='<div class="item"><div class="head"><span>'+esc(mr.date)+' ・ '+esc(mr.equip)+'</span><span class="badge">'+esc(mr.status)+'</span></div>'
+        +'<div class="sub">'+(mr.customer?'客戶：'+esc(mr.customer)+'<br>':'')
+        +(mr.fault?'故障：'+esc(mr.fault)+'<br>':'')
+        +(mr.handling?'處理：'+esc(mr.handling):'')+'</div>'
+        +'<div class="ops"><button data-edit-maint="'+mr.id+'">編輯</button>'
+        +(mr.status!=='已完成'?'<button data-done-maint="'+mr.id+'">標記完成</button>':'')
+        +'<button class="danger" data-del-maint="'+mr.id+'">刪除</button></div></div>';
+    }
+    mEl.innerHTML=mh;
+  }
+  bindOps();
+}
+function bindOps(){
+  var btns=document.querySelectorAll('[data-edit-fuel],[data-del-fuel],[data-edit-maint],[data-del-maint],[data-done-maint]');
+  for(var i=0;i<btns.length;i++)(function(b){
+    b.onclick=function(){
+      var id;
+      if(id=b.getAttribute('data-edit-fuel')){
+        for(var j=0;j<state.fuel.length;j++)if(state.fuel[j].id===id){var r=state.fuel[j];
+          editingFuelId=id;$('fuelFormTitle').textContent='編輯加油紀錄';$('cancelFuelBtn').className='';
+          $('fDate').value=r.date;$('fMileage').value=r.mileage;$('fLiters').value=r.liters;
+          $('fAmount').value=r.amount;$('fFuelType').value=r.fuelType;$('fNotFull').checked=!!r.notFull;$('fNote').value=r.note||'';
+          window.scrollTo(0,0);}
+      }else if(id=b.getAttribute('data-del-fuel')){
+        if(confirm('確定刪除這筆加油紀錄？')){state.fuel=state.fuel.filter(function(r){return r.id!==id;});save();render();}
+      }else if(id=b.getAttribute('data-edit-maint')){
+        for(var k=0;k<state.maint.length;k++)if(state.maint[k].id===id){var mr=state.maint[k];
+          editingMaintId=id;$('maintFormTitle').textContent='編輯維修紀錄';$('cancelMaintBtn').className='';
+          $('mDate').value=mr.date;$('mStatus').value=mr.status;$('mEquip').value=mr.equip;
+          $('mCustomer').value=mr.customer;$('mFault').value=mr.fault;$('mHandling').value=mr.handling;
+          window.scrollTo(0,0);}
+      }else if(id=b.getAttribute('data-done-maint')){
+        for(var d=0;d<state.maint.length;d++)if(state.maint[d].id===id)state.maint[d].status='已完成';
+        save();render();
+      }else if(id=b.getAttribute('data-del-maint')){
+        if(confirm('確定刪除這筆維修紀錄？')){state.maint=state.maint.filter(function(r){return r.id!==id;});save();render();}
+      }
+    };
+  })(btns[i]);
+}
+
+resetFuelForm();resetMaintForm();render();
+</script>
+</body>
+</html>
