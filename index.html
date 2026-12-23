@@ -76,10 +76,11 @@
   .stepper{display:flex;align-items:center;gap:8px}
   .stepper button{width:48px;flex:none;font-size:19px;padding:8px 0}
   .stepper .val{flex:1;text-align:center;font-size:19px;font-weight:700}
-  .setup2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .setup2 .label{text-align:center}
-  .setup2 .stepper button{width:40px;font-size:18px;padding:7px 0}
-  .setup2 .stepper .val{font-size:16px}
+  /* 玩家人數列拉滿寬：−／人數／＋ 撐滿整個容器 */
+  .cntrow{width:100%}
+  .cntrow .stepper{width:100%}
+  .cntrow .stepper button{width:64px;font-size:20px;padding:9px 0}
+  .cntrow .stepper .val{flex:1;font-size:19px}
   .roster{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .chip{padding:6px 9px;border-radius:99px;font-size:13px;background:var(--card2);border:1px solid var(--border);
     min-height:32px}
@@ -273,17 +274,14 @@
       <details class="card fold" id="rotCard">
         <summary id="rotSummary">🔄 輪流設定（12 人 · 第 1 位開始 · 順序）</summary>
         <div class="foldbody">
-          <div class="setup2">
-            <div>
-              <p class="label">玩家人數（照號碼輪流）</p>
-              <div class="stepper">
-                <button id="cntMinus" aria-label="減少人數">−</button>
-                <div class="val" id="cntVal">12 人</div>
-                <button id="cntPlus" aria-label="增加人數">＋</button>
-              </div>
+          <div class="cntrow">
+            <p class="label">玩家人數（照號碼輪流）</p>
+            <div class="stepper">
+              <button id="cntMinus" aria-label="減少人數">−</button>
+              <div class="val" id="cntVal">12 人</div>
+              <button id="cntPlus" aria-label="增加人數">＋</button>
             </div>
           </div>
-          <button class="wide" id="btnRandomStart" style="margin-top:8px">🎲 隨機一位開始</button>
           <p class="label" style="margin-top:10px">發言方向（隨時可切換，下一位照這個方向）</p>
           <div class="seg" style="margin-bottom:0" aria-label="發言方向">
             <button id="btnDirFwd">➡ 順序發言</button>
@@ -345,7 +343,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.7 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.8 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -1238,7 +1236,6 @@ function randomStart(){
   if(!alive.length)return;
   chooseStart(alive[Math.floor(Math.random()*alive.length)]+1);
 }
-$("btnRandomStart").onclick=randomStart;
 $("btnRandomStartMain").onclick=randomStart;
 $("roster").addEventListener("click",e=>{
   const b=e.target.closest("button[data-idx]");if(!b)return;
