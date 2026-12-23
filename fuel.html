@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>LiMoon 油耗與維修紀錄</title>
+<title>LiMoon 油耗與保養維修紀錄</title>
 <style>
 :root{--bg:#eef1f6;--surface:#fff;--surface2:#f4f6fa;--ink:#182233;--muted:#64748b;--line:#d8e0ec;--accent:#2563eb;--accent-soft:#dbeafe;--night:#1d2b45;--night-ink:#f5eeda;--good:#1e7d4f;--warn:#b45309;--bad:#c0392b}
 @media (prefers-color-scheme:dark){:root{--bg:#0c1220;--surface:#16203a;--surface2:#1b2947;--ink:#eef2f9;--muted:#9fb0c9;--line:#2b3c5e;--accent:#60a5fa;--accent-soft:#1e3a5f;--night:#0a0f1c}}
@@ -61,10 +61,10 @@ footer a{color:var(--accent)}
 <body>
 <div class="wrap">
 <div class="topbar">
-<h1>⛽ 油耗與維修紀錄</h1>
+<h1>⛽ 油耗與保養維修紀錄</h1>
 <div class="tabs">
 <button id="tabFuel" aria-selected="true">加油紀錄</button>
-<button id="tabMaint" aria-selected="false">維修紀錄</button>
+<button id="tabMaint" aria-selected="false">保養維修</button>
 </div>
 </div>
 
@@ -135,35 +135,42 @@ footer a{color:var(--accent)}
 <div class="card">
 <h2>統計</h2>
 <div class="stats">
-<div class="stat"><b id="pendingCount">0</b><span>待處理維修</span></div>
+<div class="stat"><b id="pendingCount">0</b><span>待處理保養維修</span></div>
 </div>
-<div id="equipStats" style="margin-top:10px"></div>
+<div id="itemStats" style="margin-top:10px"></div>
 </div>
 <div class="card">
-<h2 id="maintFormTitle">新增維修紀錄</h2>
+<h2 id="maintFormTitle">新增保養維修紀錄</h2>
+<label>車輛
+<select id="mVehicle"></select></label>
 <div class="row">
 <div><label>日期<input type="date" id="mDate"></label></div>
 <div><label>狀態
 <select id="mStatus"><option>待處理</option><option>待零件</option><option>已完成</option></select></label></div>
 </div>
-<label>設備
-<input type="text" id="mEquip" list="equipList" placeholder="例：TOSHO Xana-100">
-<datalist id="equipList">
-<option value="TOSHO Xana-100"></option>
-<option value="TOSHO IRIS G2"></option>
-<option value="TSC 標籤印表機"></option>
+<div class="row">
+<div><label>里程 km<input type="number" id="mMileage" inputmode="decimal" placeholder="可留空"></label></div>
+<div><label>費用 元<input type="number" id="mCost" inputmode="decimal" placeholder="可留空"></label></div>
+</div>
+<label>項目
+<input type="text" id="mItem" list="itemList" placeholder="例：換機油">
+<datalist id="itemList">
+<option value="換機油"></option>
+<option value="輪胎"></option>
+<option value="煞車"></option>
+<option value="電瓶"></option>
+<option value="冷氣"></option>
+<option value="其他"></option>
 </datalist></label>
-<label>客戶<input type="text" id="mCustomer"></label>
-<label>故障情形<textarea id="mFault"></textarea></label>
-<label>處理方式<textarea id="mHandling"></textarea></label>
+<label>備註<input type="text" id="mNote" placeholder="可留空"></label>
 <div class="btnrow">
-<button class="primary" id="saveMaintBtn">儲存維修紀錄</button>
+<button class="primary" id="saveMaintBtn">儲存保養維修紀錄</button>
 <button id="cancelMaintBtn" class="hidden">取消編輯</button>
 </div>
 </div>
 <div class="card">
-<h2>維修明細</h2>
-<label>搜尋關鍵字<input type="search" id="mSearch" placeholder="設備、客戶、故障…"></label>
+<h2>保養維修明細</h2>
+<label>搜尋關鍵字<input type="search" id="mSearch" placeholder="車輛、項目、備註…"></label>
 <div id="maintList" style="margin-top:8px"><p class="note">尚無紀錄。</p></div>
 </div>
 </section>
@@ -176,14 +183,14 @@ footer a{color:var(--accent)}
 <button id="exportFuelCsvBtn">匯出加油 CSV</button>
 </div>
 <div class="btnrow">
-<button id="exportMaintCsvBtn">匯出維修 CSV</button>
+<button id="exportMaintCsvBtn">匯出保養維修 CSV</button>
 <button id="importBtn">匯入備份 JSON</button>
 </div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
 </div>
 
 <footer>
-<div>LiMoon 油耗與維修紀錄 v1.0.0</div>
+<div>LiMoon 油耗與保養維修紀錄 v1.0.1</div>
 <div>© 2026 LiMoon ・ <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener">錯誤回報</a></div>
 </footer>
 </div>
@@ -228,9 +235,27 @@ var editingFuelId=null, editingMaintId=null, editingVehicleId=null;
 function load(){
   try{
     var raw=localStorage.getItem(KEY);
-    if(raw){var s=JSON.parse(raw); if(s&&s.vehicles&&s.fuel&&s.maint) return s;}
+    if(raw){var s=JSON.parse(raw); if(s&&s.vehicles&&s.fuel&&s.maint){normalizeMaint(s);return s;}}
   }catch(e){}
   return {vehicles:[],fuel:[],maint:[],currentVehicleId:null};
+}
+function normalizeMaint(s){
+  for(var i=0;i<s.maint.length;i++){var r=s.maint[i];
+    if(r.item===undefined){
+      var parts=[];
+      if(r.customer)parts.push('客戶：'+r.customer);
+      if(r.fault)parts.push('故障：'+r.fault);
+      if(r.handling)parts.push('處理：'+r.handling);
+      r.item=r.equip||'其他';
+      r.note=r.note||parts.join('；');
+      delete r.equip;delete r.customer;delete r.fault;delete r.handling;
+    }
+    if(!r.vehicleId)r.vehicleId=s.vehicles.length?s.vehicles[0].id:null;
+    if(r.mileage===undefined)r.mileage='';
+    if(r.cost===undefined)r.cost=(r.amount!==undefined?r.amount:'');
+    if(r.note===undefined)r.note='';
+    if(!r.status)r.status='已完成';
+  }
 }
 function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert('儲存失敗：瀏覽器空間不足或被封鎖。請先匯出備份。');} }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
@@ -286,7 +311,8 @@ $('saveVehicleBtn').onclick=function(){
 $('deleteVehicleBtn').onclick=function(){
   var v=currentVehicle();if(!v)return;
   var count=0;for(var i=0;i<state.fuel.length;i++)if(state.fuel[i].vehicleId===v.id)count++;
-  if(count>0){alert('這台車有 '+count+' 筆加油紀錄，不能刪除。先刪紀錄或保留車輛。');return;}
+  var mcount=0;for(var i2=0;i2<state.maint.length;i2++)if(state.maint[i2].vehicleId===v.id)mcount++;
+  if(count+mcount>0){alert('這台車有 '+count+' 筆加油紀錄、'+mcount+' 筆保養維修紀錄，不能刪除。先刪紀錄或保留車輛。');return;}
   if(!confirm('確定刪除車輛「'+v.name+'」？'))return;
   state.vehicles=state.vehicles.filter(function(x){return x.id!==v.id;});
   state.currentVehicleId=state.vehicles.length?state.vehicles[0].id:null;
@@ -392,18 +418,24 @@ $('parseInvoiceBtn').onclick=function(){
   else alert('已帶入，補里程就能儲存。');
 };
 
-/* maintenance */
+/* maintenance: vehicle service records */
 function resetMaintForm(){
-  editingMaintId=null;$('maintFormTitle').textContent='新增維修紀錄';
+  editingMaintId=null;$('maintFormTitle').textContent='新增保養維修紀錄';
   $('cancelMaintBtn').className='hidden';
-  $('mDate').value=today();$('mStatus').value='待處理';$('mEquip').value='';
-  $('mCustomer').value='';$('mFault').value='';$('mHandling').value='';
+  var v=currentVehicle();if(v)$('mVehicle').value=v.id;
+  $('mDate').value=today();$('mStatus').value='待處理';
+  $('mMileage').value='';$('mCost').value='';$('mItem').value='';$('mNote').value='';
 }
 $('cancelMaintBtn').onclick=resetMaintForm;
 $('saveMaintBtn').onclick=function(){
-  var rec={id:editingMaintId||uid(),date:$('mDate').value,status:$('mStatus').value,
-    equip:$('mEquip').value,customer:$('mCustomer').value,fault:$('mFault').value,handling:$('mHandling').value};
-  if(!rec.date||!rec.equip){alert('日期和設備要填。');return;}
+  if(!state.vehicles.length){alert('先新增一台車，才能記保養維修。');openVehicle(null);return;}
+  var rec={id:editingMaintId||uid(),vehicleId:$('mVehicle').value,date:$('mDate').value,status:$('mStatus').value,
+    mileage:$('mMileage').value===''? '':num($('mMileage').value),
+    item:$('mItem').value.replace(/^\s+|\s+$/g,''),
+    cost:$('mCost').value===''? '':num($('mCost').value),
+    note:$('mNote').value};
+  if(!rec.vehicleId){alert('請選車輛。');return;}
+  if(!rec.date||!rec.item){alert('日期和項目要填。');return;}
   if(editingMaintId){for(var i=0;i<state.maint.length;i++)if(state.maint[i].id===editingMaintId)state.maint[i]=rec;}
   else state.maint.push(rec);
   save();resetMaintForm();render();alert('已儲存。');
@@ -431,11 +463,11 @@ $('exportFuelCsvBtn').onclick=function(){
   download('limoon-fuel-'+today()+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n'),'text/csv;charset=utf-8');
 };
 $('exportMaintCsvBtn').onclick=function(){
-  var rows=[['日期','設備','客戶','故障情形','處理方式','狀態']];
+  var rows=[['車輛','日期','里程km','項目','費用元','備註','狀態']];
   var list=state.maint.slice().sort(function(a,b){return a.date<b.date?-1:1;});
   for(var i=0;i<list.length;i++){var r=list[i];
-    rows.push([r.date,r.equip,r.customer,r.fault,r.handling,r.status]);}
-  download('limoon-maintenance-'+today()+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n'),'text/csv;charset=utf-8');
+    rows.push([vehicleName(r.vehicleId),r.date,r.mileage,r.item,r.cost,r.note||'',r.status]);}
+  download('limoon-service-'+today()+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n'),'text/csv;charset=utf-8');
 };
 $('importBtn').onclick=function(){$('importFile').click();};
 $('importFile').onchange=function(){
@@ -446,7 +478,8 @@ $('importFile').onchange=function(){
     try{
       var s=JSON.parse(reader.result);
       if(!s||!s.vehicles||!s.fuel||!s.maint)throw new Error('bad');
-      if(!confirm('匯入會取代目前全部資料（車輛 '+s.vehicles.length+' 台、加油 '+s.fuel.length+' 筆、維修 '+s.maint.length+' 筆），確定？'))return;
+      normalizeMaint(s);
+      if(!confirm('匯入會取代目前全部資料（車輛 '+s.vehicles.length+' 台、加油 '+s.fuel.length+' 筆、保養維修 '+s.maint.length+' 筆），確定？'))return;
       state=s;save();resetFuelForm();resetMaintForm();render();alert('匯入完成。');
     }catch(e){alert('匯入失敗：這不是有效的備份 JSON 檔。');}
   };
@@ -465,6 +498,14 @@ function render(){
     sel.appendChild(o);
   }
   if(v){sel.value=v.id;state.currentVehicleId=v.id;}
+  var msel=$('mVehicle'),prevM=msel.value;msel.innerHTML='';
+  if(!state.vehicles.length){var mo=document.createElement('option');mo.value='';mo.textContent='請先新增車輛';msel.appendChild(mo);}
+  for(var mi=0;mi<state.vehicles.length;mi++){
+    var mo2=document.createElement('option');mo2.value=state.vehicles[mi].id;
+    mo2.textContent=state.vehicles[mi].name+(state.vehicles[mi].plate?'（'+state.vehicles[mi].plate+'）':'');
+    msel.appendChild(mo2);
+  }
+  if(prevM&&vehicleName(prevM))msel.value=prevM;else if(v)msel.value=v.id;
 
   /* stats */
   var segs=v?segments(v.id):[];
@@ -510,27 +551,28 @@ function render(){
   }
 
   /* maintenance */
-  var pending=0,equipCount={};
+  var pending=0,itemCount={};
   for(var m=0;m<state.maint.length;m++){
     if(state.maint[m].status!=='已完成')pending++;
-    equipCount[state.maint[m].equip]=(equipCount[state.maint[m].equip]||0)+1;
+    itemCount[state.maint[m].item]=(itemCount[state.maint[m].item]||0)+1;
   }
   $('pendingCount').textContent=pending;
-  var eq=Object.keys(equipCount).sort(function(a,b){return equipCount[b]-equipCount[a];}).slice(0,5);
-  $('equipStats').innerHTML=eq.length?'<span class="note">常修設備：</span>'+eq.map(function(e){return '<span class="badge">'+esc(e)+' ×'+equipCount[e]+'</span>';}).join(' '):'';
+  var eq=Object.keys(itemCount).sort(function(a,b){return itemCount[b]-itemCount[a];}).slice(0,5);
+  $('itemStats').innerHTML=eq.length?'<span class="note">常做項目：</span>'+eq.map(function(e){return '<span class="badge">'+esc(e)+' ×'+itemCount[e]+'</span>';}).join(' '):'';
 
   var q=($('mSearch').value||'').toLowerCase();
   var mlist=state.maint.slice().sort(function(a,b){return a.date<b.date?1:-1;})
-    .filter(function(r){return !q||(r.equip+' '+r.customer+' '+r.fault+' '+r.handling+' '+r.status).toLowerCase().indexOf(q)>=0;});
+    .filter(function(r){return !q||(vehicleName(r.vehicleId)+' '+r.item+' '+(r.note||'')+' '+r.status).toLowerCase().indexOf(q)>=0;});
   var mEl=$('maintList');
   if(!mlist.length)mEl.innerHTML='<p class="note">尚無紀錄。</p>';
   else{
     var mh='';
     for(var x=0;x<mlist.length;x++){var mr=mlist[x];
-      mh+='<div class="item"><div class="head"><span>'+esc(mr.date)+' ・ '+esc(mr.equip)+'</span><span class="badge">'+esc(mr.status)+'</span></div>'
-        +'<div class="sub">'+(mr.customer?'客戶：'+esc(mr.customer)+'<br>':'')
-        +(mr.fault?'故障：'+esc(mr.fault)+'<br>':'')
-        +(mr.handling?'處理：'+esc(mr.handling):'')+'</div>'
+      mh+='<div class="item"><div class="head"><span>'+esc(mr.date)+' ・ '+esc(mr.item)+'</span><span class="badge">'+esc(mr.status)+'</span></div>'
+        +'<div class="sub">'+esc(vehicleName(mr.vehicleId)||'（車輛已刪除）')
+        +(mr.mileage!==''&&mr.mileage!=null?' ・ '+esc(mr.mileage)+' km':'')
+        +(mr.cost!==''&&mr.cost!=null?' ・ '+esc(mr.cost)+' 元':'')
+        +(mr.note?'<br>'+esc(mr.note):'')+'</div>'
         +'<div class="ops"><button data-edit-maint="'+mr.id+'">編輯</button>'
         +(mr.status!=='已完成'?'<button data-done-maint="'+mr.id+'">標記完成</button>':'')
         +'<button class="danger" data-del-maint="'+mr.id+'">刪除</button></div></div>';
@@ -554,15 +596,19 @@ function bindOps(){
         if(confirm('確定刪除這筆加油紀錄？')){state.fuel=state.fuel.filter(function(r){return r.id!==id;});save();render();}
       }else if(id=b.getAttribute('data-edit-maint')){
         for(var k=0;k<state.maint.length;k++)if(state.maint[k].id===id){var mr=state.maint[k];
-          editingMaintId=id;$('maintFormTitle').textContent='編輯維修紀錄';$('cancelMaintBtn').className='';
-          $('mDate').value=mr.date;$('mStatus').value=mr.status;$('mEquip').value=mr.equip;
-          $('mCustomer').value=mr.customer;$('mFault').value=mr.fault;$('mHandling').value=mr.handling;
+          editingMaintId=id;$('maintFormTitle').textContent='編輯保養維修紀錄';$('cancelMaintBtn').className='';
+          if(mr.vehicleId)$('mVehicle').value=mr.vehicleId;
+          $('mDate').value=mr.date;$('mStatus').value=mr.status;
+          $('mMileage').value=(mr.mileage==null?'':mr.mileage);
+          $('mItem').value=mr.item||'';
+          $('mCost').value=(mr.cost==null?'':mr.cost);
+          $('mNote').value=mr.note||'';
           window.scrollTo(0,0);}
       }else if(id=b.getAttribute('data-done-maint')){
         for(var d=0;d<state.maint.length;d++)if(state.maint[d].id===id)state.maint[d].status='已完成';
         save();render();
       }else if(id=b.getAttribute('data-del-maint')){
-        if(confirm('確定刪除這筆維修紀錄？')){state.maint=state.maint.filter(function(r){return r.id!==id;});save();render();}
+        if(confirm('確定刪除這筆保養維修紀錄？')){state.maint=state.maint.filter(function(r){return r.id!==id;});save();render();}
       }
     };
   })(btns[i]);
