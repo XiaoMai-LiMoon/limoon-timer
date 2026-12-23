@@ -282,14 +282,6 @@
                 <button id="cntPlus" aria-label="增加人數">＋</button>
               </div>
             </div>
-            <div>
-              <p class="label">從第幾位開始</p>
-              <div class="stepper">
-                <button id="startMinus" aria-label="起始往前">−</button>
-                <div class="val" id="startVal">第 1 位</div>
-                <button id="startPlus" aria-label="起始往後">＋</button>
-              </div>
-            </div>
           </div>
           <button class="wide" id="btnRandomStart" style="margin-top:8px">🎲 隨機一位開始</button>
           <p class="label" style="margin-top:10px">發言方向（隨時可切換，下一位照這個方向）</p>
@@ -297,7 +289,7 @@
             <button id="btnDirFwd">➡ 順序發言</button>
             <button id="btnDirRev">⬅ 逆序發言</button>
           </div>
-          <p class="hint">預設看開頭號碼：1～9 號順序（號碼往上），10 號以上逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
+          <p class="hint">預設看開頭號碼：單數號碼順序（號碼往上），雙數號碼逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
           <div class="roster" id="roster"></div>
           <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是整場遊戲累計延長的秒數（下一輪保留繼續累加，按「新遊戲」才清除）。</p>
           <div class="grid2" style="margin-top:8px">
@@ -353,7 +345,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.6 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.7 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -530,8 +522,8 @@ function syncSpeakerFromCur(){
     S.speakerName=S.players[S.cur]?S.players[S.cur].name:"";
   }
 }
-/* 發言方向預設由開頭號碼決定：1～9 號順序（往上），10 號以上逆序（往下）；主持人可隨時手動切換 */
-function dirForStart(no){return no>=10?-1:1;}
+/* 發言方向預設由開頭號碼決定：單數號碼順序（往上），雙數號碼逆序（往下）；主持人可隨時手動切換 */
+function dirForStart(no){return no%2===0?-1:1;}
 function dirText(){return S.dir<0?"⬅ 逆序發言":"➡ 順序發言";}
 /* 從 from 之後（環狀、照目前方向）找下一位還沒發言、未出局的人；找不到回 -1 */
 function findNext(from){
@@ -681,7 +673,6 @@ function render(){
     $("btnPrev").classList.toggle("hidden",!S.rot);
     $("durLabel").textContent=S.rot?"每位發言時間（秒）":"發言時間（秒）";
     $("cntVal").textContent=playerCount+" 人";
-    $("startVal").textContent="第 "+startAt+" 位";
     $("btnDirFwd").classList.toggle("sel",S.dir>0);
     $("btnDirRev").classList.toggle("sel",S.dir<0);
     $("dirToggleBox").classList.toggle("hidden",!S.rot);
@@ -1172,7 +1163,7 @@ function restartRound(autoStart){
   S.players.forEach(p=>{p.done=false;});
   /* 整輪重來／下一輪不清除延長標記：整場遊戲保留、繼續累加，按「新遊戲」才清除 */
   S.finished=false;
-  if(!dirManual)S.dir=dirForStart(startAt); // 預設：開頭 1～9 號順序、10 號以上逆序；手動切換過就保留手動方向
+  if(!dirManual)S.dir=dirForStart(startAt); // 預設：單數順序、雙數逆序；手動切換過就保留手動方向
   const startIdx=Math.max(0,Math.min(S.players.length-1,startAt-1));
   const first=findFirst(startIdx); // 開頭出局就照方向找下一位未出局的
   S.cur=first>=0?first:startIdx;
@@ -1228,7 +1219,7 @@ $("btnModeSingle").onclick=()=>{
 $("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);dirManual=false;rebuildPlayers();restartRound(false);};
 $("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
 /* 選開頭號碼＝立刻由這位開始新一輪（跟隨機一樣即刻生效並同步給觀看端，
-   不再只有還沒開始時才生效）；方向回到預設：1～9 號順序、10 號以上逆序，
+   不再只有還沒開始時才生效）；方向回到預設：單數順序、雙數逆序，
    之後仍可手動切換方向。出局者不能選為開始（號碼灰掉停用，隨機也只抽未出局）。 */
 function chooseStart(no){
   if(!S.players.length)return;
@@ -1238,9 +1229,6 @@ function chooseStart(no){
   dirManual=false;
   restartRound(false);
 }
-function stepStart(dir){let n=startAt;for(let k=0;k<S.players.length;k++){n+=dir;if(n<1||n>S.players.length)return;if(!S.players[n-1].out){chooseStart(n);return;}}}
-$("startMinus").onclick=()=>stepStart(-1);
-$("startPlus").onclick=()=>stepStart(1);
 $("startPick").addEventListener("click",e=>{
   const b=e.target.closest("button[data-start]");if(!b)return;
   chooseStart(+b.dataset.start);
