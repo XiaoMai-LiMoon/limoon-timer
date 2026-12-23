@@ -89,6 +89,13 @@
   .chip.out{opacity:.45;text-decoration:line-through}
   .chip.out::after{content:" 出局";text-decoration:none;font-size:12px}
   .chip.ext:not(.cur){background:rgba(255,201,60,.18);color:var(--warn);font-weight:700}
+  /* 從幾號開始：主控制區直接點號碼，不用展開收合設定 */
+  #startPickBox{margin-top:10px;border-top:1px solid var(--border);padding-top:9px}
+  #startPickBox .label{margin:0 0 2px}
+  #startPick{margin-top:4px}
+  #startPick .chip{min-width:44px;min-height:40px;font-size:16px;font-weight:700}
+  #startPick .chip.start{background:var(--warn);color:#1a1400;border-color:var(--warn)}
+  #startPick .chip.out{opacity:.4}
   .chip.done.ext{opacity:.9}
   .extlabel span{background:rgba(255,201,60,.16);border-color:rgba(255,201,60,.5);color:var(--warn)}
   .fs-ext{color:var(--warn);font-weight:700}
@@ -226,6 +233,11 @@
           <button id="btnNext">下一位 ➜</button>
           <button id="btnFullscreen2">⛶ 全螢幕</button>
         </div>
+        <div id="startPickBox">
+          <p class="label">從幾號開始發言（點號碼立刻由這位開始新一輪）</p>
+          <div class="roster" id="startPick"></div>
+          <button class="wide" id="btnRandomStartMain" style="margin-top:8px">🎲 隨機一位開始</button>
+        </div>
       </div>
 
       <!-- 模式與時間（次要設定，收合） -->
@@ -340,7 +352,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.5 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -503,7 +515,7 @@ function effPromptSound(){return (mode==="viewer"&&hostPromptSound)?hostPromptSo
 function effEndSound(){return (mode==="viewer"&&hostEndSound)?hostEndSound:endSound;}
 function soundLocked(){return mode==="viewer"&&!!hostPromptSound;}
 let warnedFor=null, prevRemainMs=null, prevEndsKey=null; // 最後 30 秒提示：只在自然跨過 30 秒時響一次
-let rosterCache="", viewerRosterCache="";
+let rosterCache="", viewerRosterCache="", startPickCache="";
 
 function makePlayers(n){return Array.from({length:n},()=>({name:"",out:false,done:false,ext:0,extCount:0}));}
 S.players=makePlayers(playerCount);
@@ -679,6 +691,14 @@ function render(){
     $("btnStartPause").textContent=startPauseLabel(remain);
     $("setupSummary").textContent="⚙ 模式與時間（"+(S.rot?"輪流":"單人")+" · "+S.duration+" 秒）";
     $("rotSummary").textContent="🔄 輪流設定（"+playerCount+" 人 · 第 "+startAt+" 位開始 · "+(S.dir<0?"逆序":"順序")+"）";
+    $("startPickBox").classList.toggle("hidden",!S.rot);
+    if(S.rot){
+      const pickHtml=S.players.map((pl,i)=>{
+        const cls="chip"+(i+1===startAt?" start":"")+(pl.out?" out":"");
+        return '<button type="button" class="'+cls+'" data-start="'+(i+1)+'" aria-label="由 '+(i+1)+' 號開始發言">'+(i+1)+"</button>";
+      }).join("");
+      if(pickHtml!==startPickCache){startPickCache=pickHtml;$("startPick").innerHTML=pickHtml;}
+    }
   }
   /* 離開房間（mode 為空）或房間已關閉後，絕不再觸發任何提示音；
      切到背景時也不響（標記照樣消耗，回到前景不補響遲到的聲音） */
@@ -1206,15 +1226,28 @@ $("btnModeSingle").onclick=()=>{
 };
 $("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);dirManual=false;rebuildPlayers();restartRound(false);};
 $("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
-/* 重新選開頭號碼＝新一輪設定，方向回到預設（進行中只清手動旗標，整輪重來時才套用，不影響目前這輪） */
-$("startMinus").onclick=()=>{startAt=Math.max(1,startAt-1);dirManual=false;if(!S.running&&doneCount()===0)restartRound(false);else render();};
-$("startPlus").onclick=()=>{startAt=Math.min(S.players.length,startAt+1);dirManual=false;if(!S.running&&doneCount()===0)restartRound(false);else render();};
-$("btnRandomStart").onclick=()=>{
+/* 選開頭號碼＝立刻由這位開始新一輪（跟隨機一樣即刻生效並同步給觀看端，
+   不再只有還沒開始時才生效）；方向回到預設：1～9 號順序、10 號以上逆序，
+   之後仍可手動切換方向。選到出局者時照方向找下一位未出局的開始。 */
+function chooseStart(no){
+  if(!S.players.length)return;
+  startAt=Math.max(1,Math.min(S.players.length,Math.round(no)||1));
+  dirManual=false;
+  restartRound(false);
+}
+$("startMinus").onclick=()=>chooseStart(startAt-1);
+$("startPlus").onclick=()=>chooseStart(startAt+1);
+$("startPick").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-start]");if(!b)return;
+  chooseStart(+b.dataset.start);
+});
+function randomStart(){
   const alive=S.players.map((p,i)=>p.out?-1:i).filter(i=>i>=0);
   if(!alive.length)return;
-  startAt=alive[Math.floor(Math.random()*alive.length)]+1;
-  dirManual=false;restartRound(false);
-};
+  chooseStart(alive[Math.floor(Math.random()*alive.length)]+1);
+}
+$("btnRandomStart").onclick=randomStart;
+$("btnRandomStartMain").onclick=randomStart;
 $("roster").addEventListener("click",e=>{
   const b=e.target.closest("button[data-idx]");if(!b)return;
   const i=+b.dataset.idx,p=S.players[i];if(!p)return;
