@@ -62,13 +62,14 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;padding:6px 0}
 <div class="topbar">
  <div class="logo">🐺 LiMoon <span>狼人殺 MC</span></div>
  <div class="badge hidden" id="roomBadge"></div><div class="sp"></div>
+ <button class="sec" id="undoBtn" onclick="undoStep()" title="倒退上一步（法官記錯時用）">↩ 倒退上一步</button>
  <button class="sec" id="shotBtn" title="覆盤截圖下載">📷 覆盤</button>
  <button class="sec" id="voiceBtn" title="語音口令開關">🔊 語音</button>
  <button class="sec" id="menuBtn">☰ 選單</button>
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.0.0 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.0.1 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -263,11 +264,16 @@ function newState(){
  return {mode:"host",room:"",boardId:"wolfking",customRoles:{"預言家":1,"女巫":1,"獵人":1,"守衛":1,"平民":4,"狼人":4},
  rules:Object.assign({},DEFAULT_RULES),phase:"setup",night:1,step:0,names:{},identity:{},alive:{},
  sheriff:0,idiotFlipped:{},potions:{save:true,poison:true},lastGuard:0,lastCharm:0,
- act:{},events:[],voteOpen:null,playerVotes:{},candidates:[],winner:null,mvp:0,statsSaved:false,
+ act:{},events:[],voteOpen:null,voteRound:0,playerVotes:{sheriff:{},exile:{}},voteText:{sheriff:"",exile:""},voteResult:{sheriff:"",exile:""},candidates:[],winner:null,mvp:0,statsSaved:false,
  voice:true,autoVoice:false,msg:"",dayLog:[]};
 }
 S=newState();
 try{const saved=JSON.parse(localStorage.getItem("limoon_mc_host")||"null");if(saved&&saved.room)S=Object.assign(newState(),saved);}catch(e){}
+// 舊版 playerVotes 是警長/放逐共用一包（混票根源），載入時丟棄舊票、補齊分開的欄位
+if(!S.playerVotes||typeof S.playerVotes.sheriff!=="object"||typeof S.playerVotes.exile!=="object")S.playerVotes={sheriff:{},exile:{}};
+if(!S.voteText||typeof S.voteText!=="object")S.voteText={sheriff:"",exile:""};
+if(!S.voteResult||typeof S.voteResult!=="object")S.voteResult={sheriff:"",exile:""};
+if(typeof S.voteRound!=="number")S.voteRound=0;
 let me={seat:0,name:"",token:localStorage.getItem("limoon_mc_token")||Math.random().toString(36).slice(2,10)};
 localStorage.setItem("limoon_mc_token",me.token);
 let pub=null; // player-mode public state
@@ -280,6 +286,32 @@ function aliveSeats(){const a=[];for(let i=1;i<=seatCount();i++)if(S.alive[i]!==
 function nameOf(s){return S.names[s]||"";}
 function seatLabel(s){return s+"號"+(nameOf(s)?" "+nameOf(s):"");}
 function save(){try{localStorage.setItem("limoon_mc_host",JSON.stringify(S));}catch(e){}}
+/* ---------- 倒退上一步（法官記錯救援） ---------- */
+let undoStack=[];
+try{undoStack=JSON.parse(localStorage.getItem("limoon_mc_undo")||"[]");if(!Array.isArray(undoStack))undoStack=[];}catch(e){undoStack=[];}
+function saveUndo(){try{localStorage.setItem("limoon_mc_undo",JSON.stringify(undoStack));}catch(e){}}
+function pushUndo(label){
+ if(S.mode!=="host")return;
+ const snap=JSON.stringify(S);
+ if(undoStack.length&&undoStack[undoStack.length-1].snap===snap)return;
+ undoStack.push({label:label||"操作",snap});
+ if(undoStack.length>40)undoStack=undoStack.slice(-40);
+ saveUndo();
+}
+function undoStep(){
+ if(S.mode!=="host")return;
+ const last=undoStack.pop();
+ if(!last){alert("沒有可倒退的步驟了。");return;}
+ saveUndo();stopAuto();
+ try{S=Object.assign(newState(),JSON.parse(last.snap));}catch(e){alert("倒退失敗，狀態資料損壞。");return;}
+ if(!S.playerVotes||typeof S.playerVotes.sheriff!=="object"||typeof S.playerVotes.exile!=="object")S.playerVotes={sheriff:{},exile:{}};
+ if(!S.voteText||typeof S.voteText!=="object")S.voteText={sheriff:"",exile:""};
+ if(!S.voteResult||typeof S.voteResult!=="object")S.voteResult={sheriff:"",exile:""};
+ S.voteRound=(S.voteRound||0)+1; // 讓玩家端重新同步投票狀態，不沿用舊選擇
+ S.autoVoice=false;
+ S.msg="已倒退："+last.label;
+ closePanel();render(); // render 內含 save()+publish()，同步存檔與玩家端
+}
 function logEvent(t){S.events.push(t);}
 function speak(t){if(!S.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="zh-TW";u.rate=0.95;speechSynthesis.speak(u);}catch(e){}}
 /* ---------- MQTT ---------- */
@@ -294,7 +326,7 @@ function connectMQTT(){
 function publish(){
  if(!mqtt||S.mode!=="host"||!S.room)return;
  const p={t:Date.now(),phase:S.phase,night:S.night,names:S.names,alive:S.alive,sheriff:S.sheriff,
-  voteOpen:S.voteOpen,candidates:S.candidates,msg:S.msg,seats:seatCount(),board:board().name,
+  voteOpen:S.voteOpen,voteRound:S.voteRound,candidates:S.candidates,msg:S.msg,seats:seatCount(),board:board().name,
   recap:S.phase==="recap"?{winner:S.winner,identity:S.identity}:null};
  mqtt.publish(topicState(),JSON.stringify(p),true);
 }
@@ -305,7 +337,7 @@ function onMsg(topic,payload){
    if(m.type==="join"&&m.seat>=1&&m.seat<=seatCount()){
      if(!S.names[m.seat]||S.names[m.seat]===m.name){S.names[m.seat]=m.name;render();publish();}
    }
-   if(m.type==="vote"&&S.voteOpen&&m.seat){S.playerVotes[m.seat]=m.target;render();}
+   if(m.type==="vote"&&S.voteOpen&&m.seat&&m.kind===S.voteOpen&&m.round===S.voteRound){S.playerVotes[m.kind][m.seat]=m.target;render();}
  }
  if(S.mode==="player"&&topic===topicState()){pub=m;renderPlayer();}
 }
@@ -332,11 +364,10 @@ function regGridIdx(role){
 }
 ALL_ROLES.forEach((r,i)=>{window["toggleRegIdx_"+i]=s=>toggleReg(r,s);});
 function toggleReg(role,seat){
+ if(S.identity[seat]!==role&&seatsOf(role).length>=roleCount(role)){alert(role+" 已登記滿 "+roleCount(role)+" 人，先取消一位再改。");return;}
+ pushUndo("登記身分 "+seat+"號"+role);
  if(S.identity[seat]===role)delete S.identity[seat];
- else{
-   if(seatsOf(role).length>=roleCount(role)){alert(role+" 已登記滿 "+roleCount(role)+" 人，先取消一位再改。");return;}
-   S.identity[seat]=role;
- }
+ else S.identity[seat]=role;
  inferVillagers();save();render();
 }
 function inferVillagers(){
@@ -358,6 +389,9 @@ function render(){
  $("roomBadge").classList.toggle("hidden",!S.room);
  $("roomBadge").textContent=S.room?("房 "+S.room):"";
  $("voiceBtn").textContent=S.voice?"🔊 語音":"🔇 語音";
+ const ub=$("undoBtn");
+ if(ub){ub.classList.toggle("hidden",S.mode==="player");ub.disabled=!undoStack.length;
+  ub.textContent="↩ 倒退上一步"+(undoStack.length?"（"+undoStack.length+"）":"");}
  if(S.mode==="player")return renderPlayer();
  if(S.phase==="setup")renderSetup();
  else if(S.phase==="night")renderNight();
@@ -430,10 +464,11 @@ function createRoom(){
 function startGame(){
  const n=seatCount();
  if(n<6||n>18){alert("人數需 6–18 人，目前 "+n+" 人。");return;}
+ pushUndo("開新一局");
  if(!S.room)createRoom();
  S.identity={};S.alive={};for(let i=1;i<=n;i++)S.alive[i]=true;
  S.sheriff=0;S.idiotFlipped={};S.potions={save:true,poison:true};S.lastGuard=0;S.lastCharm=0;
- S.night=1;S.events=[];S.winner=null;S.mvp=0;S.statsSaved=false;S.candidates=[];S.playerVotes={};S.voteOpen=null;
+ S.night=1;S.events=[];S.winner=null;S.mvp=0;S.statsSaved=false;S.candidates=[];S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};S.voteOpen=null;
  logEvent("開局："+board().name+"（"+n+"人）");
  startNight();
 }
@@ -477,7 +512,9 @@ function autoPlay(){
 function stopAuto(){S.autoVoice=false;if(autoTimer)clearTimeout(autoTimer);autoTimer=null;if(window.speechSynthesis)speechSynthesis.cancel();}
 function stepNav(d){
  const steps=buildSteps();
- S.step=Math.max(0,Math.min(steps.length-1,S.step+d));
+ const ns=Math.max(0,Math.min(steps.length-1,S.step+d));
+ if(ns!==S.step)pushUndo("夜晚口令切換");
+ S.step=ns;
  render();speakStep();
 }
 function actBtn(label,sel,fn){return '<button class="'+(sel?"on":"sec")+'" onclick="'+fn+'">'+label+"</button>";}
@@ -507,7 +544,9 @@ function targetGrid(key,opts){
  return seatGrid({selected:S.act[key]?[S.act[key]]:[],onClick:"setAct_"+key,
    disabled:s=>S.alive[s]===false||(opts.disabled&&opts.disabled(s))});
 }
-["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{S.act[k]=S.act[k]===s?0:s;if(k==="check")S.act.checkResult="";save();render();};});
+["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{pushUndo("夜晚行動 "+k+" "+s+"號");S.act[k]=S.act[k]===s?0:s;if(k==="check")S.act.checkResult="";save();render();};});
+function clearAct(key){pushUndo("夜晚行動清除 "+key);S.act[key]=0;render();}
+function toggleSave(){pushUndo("女巫解藥");S.act.save=!S.act.save;render();}
 function nightStepBody(st){
  const R=S.rules;let h="";
  if(st.type==="close"){
@@ -523,7 +562,7 @@ function nightStepBody(st){
      if(!R.guardRepeat&&s===S.lastGuard&&S.night>1)return true;
      return false;
    }});
-   h+=actBtn("空守",S.act.guard===0,"S.act.guard=0;render()");
+   h+=actBtn("空守",S.act.guard===0,"clearAct('guard')");
    if(!R.guardRepeat&&S.lastGuard)h+='<p class="mut">上一晚守了 '+S.lastGuard+"號，規則不可連守同一人。</p>";
  }
  if(st.type==="wolves"){
@@ -532,7 +571,7 @@ function nightStepBody(st){
    h+='<p class="mut">點刀口號碼，再點一次取消。'+(R.wolfEmptyKnife?"空刀按「空刀」。":"規則不允許空刀。")+(R.wolfSelfKnife?"":"規則不允許自刀。")+"</p>";
    const wolfSeats=[];st.wolves.forEach(r=>wolfSeats.push(...seatsOf(r)));
    h+=targetGrid("knife",{disabled:s=>!R.wolfSelfKnife&&wolfSeats.includes(s)});
-   if(R.wolfEmptyKnife)h+=actBtn("空刀",S.act.knife===0,"S.act.knife=0;render()");
+   if(R.wolfEmptyKnife)h+=actBtn("空刀",S.act.knife===0,"clearAct('knife')");
    if(curRoles().includes("狼美人")){
      h+="<h3>狼美人魅惑"+(S.act.charm?' <span class="ok-t">魅惑 '+S.act.charm+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
      const bSeat=seatsOf("狼美人")[0];
@@ -548,14 +587,14 @@ function nightStepBody(st){
      if(S.act.knife){
        h+='<p>今晚刀口：<b class="bad-t">'+S.act.knife+"號"+(nameOf(S.act.knife)?" "+esc(nameOf(S.act.knife)):"")+"</b></p>";
        const canSave=!(S.act.knife===wSeat&&(R.witchSelfSave==="never"||(R.witchSelfSave==="first"&&S.night>1)));
-       if(canSave)h+=actBtn(S.act.save?"✅ 已救 "+S.act.knife+"號（再按取消）":"💊 用解藥救 "+S.act.knife+"號",S.act.save,"S.act.save=!S.act.save;render()");
+       if(canSave)h+=actBtn(S.act.save?"✅ 已救 "+S.act.knife+"號（再按取消）":"💊 用解藥救 "+S.act.knife+"號",S.act.save,"toggleSave()");
        else h+='<p class="warn-t">規則：女巫不可自救'+(R.witchSelfSave==="first"?"（僅首夜可）":"")+"。</p>";
      }else h+='<p class="mut">今晚沒有刀口（空刀或未輸入狼刀）。</p>';
    }else h+='<p class="mut">解藥已用完，不顯示刀口。</p>';
    if(S.potions.poison&&!S.act.save){
      h+="<h3>女巫毒藥"+(S.act.poison?' <span class="bad-t">毒 '+S.act.poison+"號</span>":"")+"</h3>";
      h+=targetGrid("poison",{disabled:s=>s===wSeat});
-     h+=actBtn("不用毒",S.act.poison===0,"S.act.poison=0;render()");
+     h+=actBtn("不用毒",S.act.poison===0,"clearAct('poison')");
    }else if(S.act.save)h+='<p class="mut">今晚已用解藥，不可同時用毒。</p>';
    else h+='<p class="mut">毒藥已用完。</p>';
  }
@@ -616,6 +655,7 @@ function dawnPreview(){
  return h;
 }
 function applyDawn(){
+ pushUndo("天亮結算");
  stopAuto();
  const r=dawnResult();
  if(S.act.save)S.potions.save=false;
@@ -631,7 +671,7 @@ function applyDawn(){
  logEvent("第"+S.night+"夜："+detail.join("，")+" → "+(r.deaths.length?r.deaths.map(s=>s+"號死亡（"+r.why[s]+"）").join("、"):"平安夜"));
  r.deaths.forEach(s=>{S.alive[s]=false;});
  S.msg=r.deaths.length?("昨晚死亡："+r.deaths.map(s=>s+"號").join("、")):"昨晚平安夜";
- S.phase="day";S.voteOpen=null;S.playerVotes={};
+ S.phase="day";S.voteOpen=null;S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};
  speak(S.msg);
  render();
 }
@@ -680,6 +720,7 @@ function renderDay(){
  $("app").innerHTML=h;
 }
 function toggleAlive(s){
+ pushUndo((S.alive[s]===false?"恢復 ":"標記出局 ")+s+"號");
  S.alive[s]=S.alive[s]===false?true:false;
  if(S.alive[s]===false){logEvent(s+"號被標記出局");charmChain(s,false);}
  else logEvent(s+"號恢復存活");
@@ -692,8 +733,9 @@ function charmChain(deadSeat,byKnight){
    S.msg="狼美人出局，"+S.lastCharm+"號殉情";
  }
 }
-function setSheriff(s){S.sheriff=s;logEvent(s?("警徽給 "+s+"號"):"警徽被撕");render();}
+function setSheriff(s){pushUndo(s?("給警徽 "+s+"號"):"撕警徽");S.sheriff=s;logEvent(s?("警徽給 "+s+"號"):"警徽被撕");render();}
 function toggleCand(s){
+ pushUndo("上警候選 "+s+"號");
  const i=S.candidates.indexOf(s);
  if(i>=0)S.candidates.splice(i,1);else S.candidates.push(s);
  render();
@@ -702,6 +744,8 @@ function setDayTarget(s){S.dayTarget=S.dayTarget===s?0:s;render();}
 function daySkill(kind){
  const t=S.dayTarget;
  if(!t){alert("先點選目標號碼。");return;}
+ if(kind==="騎士決鬥"&&!(S.identity[t]&&ROLE_META[S.identity[t]].camp==="wolf")&&!seatsOf("騎士")[0]){alert("騎士身份尚未登記。");return;}
+ pushUndo(kind+" "+t+"號");
  if(kind==="騎士決鬥"){
    const ks=seatsOf("騎士")[0];
    if(S.identity[t]&&ROLE_META[S.identity[t]].camp==="wolf"){
@@ -720,6 +764,7 @@ function daySkill(kind){
 function idiotFlip(){
  const s=seatsOf("白癡")[0];
  if(!s){alert("白癡身份尚未登記。");return;}
+ pushUndo("白癡翻牌 "+s+"號");
  S.idiotFlipped[s]=true;S.alive[s]=true;
  logEvent("白癡"+s+"號翻牌，免於放逐"+(S.rules.idiotVote?"":"，失去投票權"));
  S.msg="白癡"+s+"號翻牌";
@@ -727,38 +772,54 @@ function idiotFlip(){
 }
 function voteBox(kind){
  const open=S.voteOpen===kind;
- let h='<div class="row"><button class="'+(open?"danger":"sec")+'" onclick="toggleVoteOpen(\''+kind+'\')">'+(open?"⏹ 關閉玩家手機投票":"📱 開啟玩家手機投票")+"</button></div>";
- const pv=S.playerVotes,keys=Object.keys(pv);
+ let h='<div class="row"><button class="'+(open?"danger":"sec")+'" onclick="toggleVoteOpen(\''+kind+'\')">'+(open?"⏹ 關閉玩家手機投票":"📱 開啟玩家手機投票（新一輪）")+"</button>"
+  +'<button class="sec" onclick="clearVoteRound(\''+kind+'\')">🧹 清除本輪投票／重新投票</button></div>';
+ const pv=S.playerVotes[kind]||{},keys=Object.keys(pv);
  if(open||keys.length){
    const tally={};keys.forEach(s=>{if(pv[s])tally[pv[s]]=(tally[pv[s]]||0)+1;});
-   h+='<p class="mut">手機票（'+keys.length+' 人已投）：'+(Object.keys(tally).map(t=>t+"號 "+tally[t]+"票").join("、")||"尚無")
+   h+='<p class="mut">'+(kind==="sheriff"?"警長":"放逐")+'手機票（'+keys.length+' 人已投）：'+(Object.keys(tally).map(t=>t+"號 "+tally[t]+"票").join("、")||"尚無")
      +(keys.filter(s=>!pv[s]).length?"　棄票："+keys.filter(s=>!pv[s]).join("、"):"")+"</p>";
-   if(keys.length)h+='<button class="sec" onclick="applyPhoneVotes(\''+kind+'\')">把手機票帶入下方票型</button>';
+   if(keys.length)h+='<button class="sec" onclick="applyPhoneVotes(\''+kind+'\')">把'+(kind==="sheriff"?"警長":"放逐")+'手機票帶入下方票型</button>';
  }
- h+='<textarea id="voteText_'+kind+'" rows="2" placeholder="票型文字：1,2,4&gt;3；5,6&gt;棄票（分號或換行分組）"></textarea>';
+ h+='<textarea id="voteText_'+kind+'" rows="2" placeholder="票型文字：1,2,4&gt;3；5,6&gt;棄票（分號或換行分組）" oninput="S.voteText[\''+kind+'\']=this.value;save()">'+esc(S.voteText[kind]||"")+'</textarea>';
  h+='<button onclick="applyVoteText(\''+kind+'\')">'+(kind==="sheriff"?"結算警長投票":"結算放逐投票")+"</button>";
- h+='<div id="voteResult_'+kind+'"></div>';
+ h+='<div id="voteResult_'+kind+'">'+(S.voteResult[kind]?'<p class="ok-t">'+esc(S.voteResult[kind])+"</p>":"")+'</div>';
  return h;
 }
+function clearVoteKind(kind){S.playerVotes[kind]={};S.voteText[kind]="";S.voteResult[kind]="";}
+function clearVoteRound(kind){
+ pushUndo("清除"+(kind==="sheriff"?"警長":"放逐")+"投票");
+ clearVoteKind(kind);
+ if(S.voteOpen===kind){S.voteRound++;S.msg=(kind==="sheriff"?"警長":"放逐")+"投票已清除，請重新投票";}
+ render();
+}
 function toggleVoteOpen(kind){
- S.voteOpen=S.voteOpen===kind?null:kind;
- if(S.voteOpen)S.playerVotes={};
- S.msg=S.voteOpen?(kind==="sheriff"?"警長投票中，請在手機投票":"放逐投票中，請在手機投票"):"";
+ pushUndo((S.voteOpen===kind?"關閉":"開啟")+(kind==="sheriff"?"警長":"放逐")+"投票");
+ if(S.voteOpen===kind){S.voteOpen=null;S.msg="";}
+ else{
+   // 開啟＝新一輪：只清這一類的舊票，另一類完全不動、不混算
+   S.voteOpen=kind;S.voteRound++;clearVoteKind(kind);
+   S.msg=kind==="sheriff"?"警長投票中，請在手機投票":"放逐投票中，請在手機投票";
+ }
  render();
 }
 function applyPhoneVotes(kind){
- const groups={};
- Object.keys(S.playerVotes).forEach(s=>{const t=S.playerVotes[s]||0;(groups[t]=groups[t]||[]).push(s);});
- const text=Object.keys(groups).map(t=>groups[t].join(",")+">"+(t==="0"?"棄票":t)).join(";");
- const el=$("voteText_"+kind);if(el)el.value=text;
+ pushUndo("帶入"+(kind==="sheriff"?"警長":"放逐")+"手機票");
+ const groups={},pv=S.playerVotes[kind]||{};
+ Object.keys(pv).forEach(s=>{const t=pv[s]||0;(groups[t]=groups[t]||[]).push(s);});
+ S.voteText[kind]=Object.keys(groups).map(t=>groups[t].join(",")+">"+(t==="0"?"棄票":t)).join(";");
+ render();
 }
 function applyVoteText(kind){
- const text=$("voteText_"+kind).value;
+ const el=$("voteText_"+kind);
+ const text=((el&&el.value)||S.voteText[kind]||"");
+ if(!text.trim()){alert("還沒有票型：先開啟手機投票收票、帶入手機票，或手動輸入票型再結算。");return;}
+ pushUndo("結算"+(kind==="sheriff"?"警長":"放逐")+"投票");
  const r=parseVotes(text);
- let msg="";
+ let msg="",ok=true;
  if(kind==="sheriff"){
    if(r.tie||!r.winner){msg="平票／無人當選：流警（無警長）";S.sheriff=0;}
-   else if(!S.candidates.includes(r.winner)&&S.candidates.length){msg=r.winner+"號不在上警名單，請確認票型。";}
+   else if(!S.candidates.includes(r.winner)&&S.candidates.length){msg=r.winner+"號不在上警名單，請確認票型。";ok=false;}
    else{msg=r.winner+"號當選警長（"+r.bestN+"票）";S.sheriff=r.winner;}
    logEvent("警長投票："+text.replace(/\n/g,"；")+" → "+msg);
  }else{
@@ -772,14 +833,16 @@ function applyVoteText(kind){
    }
    logEvent("放逐投票："+text.replace(/\n/g,"；")+" → "+msg);
  }
- S.voteOpen=null;S.msg=msg;speak(msg);render();
+ if(ok){S.voteOpen=null;S.playerVotes[kind]={};S.voteText[kind]="";}
+ S.voteResult[kind]=msg;S.msg=msg;speak(msg);render();
 }
 function suggestWinner(){
  if(!Object.keys(S.identity).length)return null;
  return checkWin(S.identity,aliveSeats());
 }
-function nextNight(){S.night++;S.candidates=[];S.dayTarget=0;startNight();}
+function nextNight(){pushUndo("進入下一夜");S.night++;S.candidates=[];S.dayTarget=0;S.voteOpen=null;S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};startNight();}
 function endGame(){
+ pushUndo("遊戲結束");
  S.phase="recap";S.winner=suggestWinner();S.voteOpen=null;
  S.msg="遊戲結束";
  render();
@@ -840,6 +903,7 @@ function saveStats(){
  S.statsSaved=true;render();
 }
 function nextGame(){
+ pushUndo("下一局");
  const names=S.names,room=S.room,boardId=S.boardId,custom=S.customRoles,rules=S.rules;
  S=Object.assign(newState(),{names,room,boardId,customRoles:custom,rules,voice:S.voice});
  render();
@@ -857,7 +921,8 @@ function openMenu(){
   +'<button class="danger" onclick="leaveGame()">🚪 離開／完全重置</button></div>');
 }
 function leaveGame(){
- if(!confirm("確定離開並清除本局？"))return;
+ if(!confirm("確定離開並清除本局？（可用倒退救回）"))return;
+ pushUndo("離開／完全重置");
  localStorage.removeItem("limoon_mc_host");S=newState();closePanel();render();
 }
 function openVoteRoom(){
@@ -904,6 +969,7 @@ function openEditIdentity(){
  openPanel(h);
 }
 function editIdentity(seat,role){
+ pushUndo("編輯身份 "+seat+"號");
  if(role)S.identity[seat]=role;else delete S.identity[seat];
  save();render();
 }
@@ -923,6 +989,8 @@ function renderPlayer(){
  }else{
    h+='<p style="font-size:20px">你是 <b>'+me.seat+"號 "+esc(me.name)+"</b></p>";
    if(pub){
+     const vk=pub.voteOpen?pub.voteOpen+"_"+(pub.voteRound||0):"";
+     if(me.voteKey!==vk){me.voteKey=vk;me.vote=undefined;}
      h+='<p class="mut">'+esc(pub.board||"")+" · 第 "+pub.night+" 夜／天"+(pub.sheriff?" · 警長 "+pub.sheriff+"號":"")+"</p>";
      if(pub.msg)h+='<p style="font-size:20px">'+esc(pub.msg)+"</p>";
      const dead=pub.alive&&pub.alive[me.seat]===false;
@@ -962,7 +1030,7 @@ function joinSeat(seat){
  cmd({type:"join",seat,name:n});
  renderPlayer();
 }
-function castVote(t){me.vote=t;cmd({type:"vote",seat:me.seat,target:t});renderPlayer();}
+function castVote(t){if(!pub||!pub.voteOpen)return;me.vote=t;cmd({type:"vote",kind:pub.voteOpen,round:pub.voteRound||0,seat:me.seat,target:t});renderPlayer();}
 /* ---------- 啟動 ---------- */
 $("menuBtn").onclick=openMenu;
 $("voiceBtn").onclick=()=>{S.voice=!S.voice;if(!S.voice&&window.speechSynthesis)speechSynthesis.cancel();render();};
