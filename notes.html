@@ -170,7 +170,7 @@ display:none;
 /* ── Editor ────────────────────────────────────── */
 .editor{
 background:var(--surface);border:1px solid var(--line);border-radius:16px;
-padding:14px;box-shadow:var(--shadow);
+padding:14px;box-shadow:var(--shadow);touch-action:pan-y;
 }
 .editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .editor h2{margin:0;font-size:1.25rem}
@@ -599,7 +599,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.4 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.5 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1617,6 +1617,38 @@ $("copyScrim").classList.add("on");
 selectAllText($("copyTextArea"));
 toast("自動複製被擋住了，文字已全選：手機長按複製，電腦按 Ctrl+C");
 }
+
+/* ── 左右撥切換玩家（跳過出局） ── */
+function switchPlayer(dir){
+for (var step=1; step<=state.count; step++){
+var seat = ((state.selected - 1 + dir*step) % state.count + state.count) % state.count + 1;
+if (state.players[seat-1].alive){
+state.selected = seat;
+renderAll();
+return;
+}
+}
+}
+(function(){
+var editor = document.querySelector(".editor");
+var startX = null, startY = null;
+editor.addEventListener("touchstart", function(e){
+var t = e.changedTouches[0];
+startX = t.clientX; startY = t.clientY;
+}, {passive:true});
+editor.addEventListener("touchend", function(e){
+if (startX === null) return;
+var t = e.changedTouches[0];
+var dx = t.clientX - startX, dy = t.clientY - startY;
+startX = null; startY = null;
+/* 在輸入框/文字區撥動不切換，避免打字選字被干擾 */
+var tag = (e.target && e.target.tagName) || "";
+if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5){
+switchPlayer(dx < 0 ? 1 : -1); /* 左撥下一位、右撥上一位 */
+}
+}, {passive:true});
+})();
 
 /* ── Events ── */
 $("countMinus").addEventListener("click", function(){
