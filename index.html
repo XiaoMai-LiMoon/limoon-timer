@@ -96,6 +96,7 @@
   #startPick .chip{min-width:44px;min-height:40px;font-size:16px;font-weight:700}
   #startPick .chip.start{background:var(--warn);color:#1a1400;border-color:var(--warn)}
   #startPick .chip.out{opacity:.4}
+  #startPick .chip:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed;filter:grayscale(1)}
   .chip.done.ext{opacity:.9}
   .extlabel span{background:rgba(255,201,60,.16);border-color:rgba(255,201,60,.5);color:var(--warn)}
   .fs-ext{color:var(--warn);font-weight:700}
@@ -234,7 +235,7 @@
           <button id="btnFullscreen2">⛶ 全螢幕</button>
         </div>
         <div id="startPickBox">
-          <p class="label">從幾號開始發言（點號碼立刻由這位開始新一輪）</p>
+          <p class="label">從幾號開始發言（點號碼立刻由這位開始新一輪，出局的不能選）</p>
           <div class="roster" id="startPick"></div>
           <button class="wide" id="btnRandomStartMain" style="margin-top:8px">🎲 隨機一位開始</button>
         </div>
@@ -352,7 +353,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.5 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.6 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -694,8 +695,8 @@ function render(){
     $("startPickBox").classList.toggle("hidden",!S.rot);
     if(S.rot){
       const pickHtml=S.players.map((pl,i)=>{
-        const cls="chip"+(i+1===startAt?" start":"")+(pl.out?" out":"");
-        return '<button type="button" class="'+cls+'" data-start="'+(i+1)+'" aria-label="由 '+(i+1)+' 號開始發言">'+(i+1)+"</button>";
+        const cls="chip"+(i+1===startAt&&!pl.out?" start":"")+(pl.out?" out":"");
+        return '<button type="button" class="'+cls+'" data-start="'+(i+1)+'"'+(pl.out?" disabled":"")+' aria-label="'+(pl.out?(i+1)+" 號已出局，不能選為開始發言":"由 "+(i+1)+" 號開始發言")+'">'+(i+1)+"</button>";
       }).join("");
       if(pickHtml!==startPickCache){startPickCache=pickHtml;$("startPick").innerHTML=pickHtml;}
     }
@@ -1228,15 +1229,18 @@ $("cntMinus").onclick=()=>{playerCount=Math.max(2,playerCount-1);dirManual=false
 $("cntPlus").onclick=()=>{playerCount=Math.min(30,playerCount+1);dirManual=false;rebuildPlayers();restartRound(false);};
 /* 選開頭號碼＝立刻由這位開始新一輪（跟隨機一樣即刻生效並同步給觀看端，
    不再只有還沒開始時才生效）；方向回到預設：1～9 號順序、10 號以上逆序，
-   之後仍可手動切換方向。選到出局者時照方向找下一位未出局的開始。 */
+   之後仍可手動切換方向。出局者不能選為開始（號碼灰掉停用，隨機也只抽未出局）。 */
 function chooseStart(no){
   if(!S.players.length)return;
+  const target=S.players[Math.max(1,Math.min(S.players.length,Math.round(no)||1))-1];
+  if(!target||target.out)return;
   startAt=Math.max(1,Math.min(S.players.length,Math.round(no)||1));
   dirManual=false;
   restartRound(false);
 }
-$("startMinus").onclick=()=>chooseStart(startAt-1);
-$("startPlus").onclick=()=>chooseStart(startAt+1);
+function stepStart(dir){let n=startAt;for(let k=0;k<S.players.length;k++){n+=dir;if(n<1||n>S.players.length)return;if(!S.players[n-1].out){chooseStart(n);return;}}}
+$("startMinus").onclick=()=>stepStart(-1);
+$("startPlus").onclick=()=>stepStart(1);
 $("startPick").addEventListener("click",e=>{
   const b=e.target.closest("button[data-start]");if(!b)return;
   chooseStart(+b.dataset.start);
