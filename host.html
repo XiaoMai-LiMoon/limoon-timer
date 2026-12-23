@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>LiMoon 狼人殺主持台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Noto Sans TC",sans-serif;background:#dfe8f2;color:#16324a;font-size:18px}
+.wrap{max-width:640px;margin:0 auto;padding:12px}
+h1{font-size:26px;margin:8px 0}h2{font-size:21px;margin:6px 0}
+.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+button{font-size:18px;padding:12px 14px;border:0;border-radius:10px;background:#2b6cb0;color:#fff;margin:4px;cursor:pointer}
+button.sec{background:#e2e8f0;color:#16324a}button.danger{background:#c53030}button:disabled{background:#a0aec0}
+input,select{font-size:19px;padding:11px;border:2px solid #b6c6d8;border-radius:10px;width:100%;margin:5px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seat{border:2px solid #b6c6d8;border-radius:12px;padding:10px;text-align:center;background:#f4f8fc;min-height:74px}
+.seat.dead{opacity:.45;text-decoration:line-through}.seat.me{border-color:#2b6cb0;background:#dbeafe}
+.seat button{padding:6px 8px;font-size:15px;margin:2px}
+.big{font-size:34px;font-weight:800;letter-spacing:3px;text-align:center}
+.log{white-space:pre-wrap;line-height:1.55;font-size:16px}
+.tag{display:inline-block;background:#ebf4ff;border-radius:8px;padding:2px 8px;margin:2px;font-size:15px}
+.role{font-size:32px;font-weight:800;text-align:center;padding:14px}
+.mut{color:#5a7186;font-size:15px}.hidden{display:none}
+#qr{display:block;margin:8px auto;background:#fff;padding:8px}
+footer{text-align:center;color:#5a7186;font-size:14px;padding:16px}
+</style></head><body><div class="wrap">
+<h1>🐺 LiMoon 狼人殺主持台</h1>
+<div class="mut" id="conn">連線中…</div>
+
+<div id="home" class="card">
+<h2>我是主持人（法官）</h2>
+<select id="boardSel">
+<option value="std">標準 12 人預女獵白</option>
+<option value="beauty">狼美人騎士 12 人</option>
+</select>
+<button id="createBtn" style="width:100%">建立房間</button>
+<h2 style="margin-top:18px">我是玩家</h2>
+<input id="roomInput" placeholder="房間代碼（例如 AB3K）" maxlength="6" style="text-transform:uppercase">
+<button id="joinPageBtn" class="sec" style="width:100%">進入房間選座位</button>
+<p class="mut">免登入。主持人建房後，玩家掃 QR 或輸入代碼，填名字點座位即可。</p>
+</div>
+
+<div id="host" class="hidden">
+<div class="card"><div class="mut">房間代碼（玩家掃 QR 入座）</div>
+<div class="big" id="roomCode"></div><canvas id="qr" width="220" height="220"></canvas>
+<div class="mut" id="joinUrl" style="word-break:break-all;text-align:center"></div>
+<button class="sec" id="copyBtn">複製加入連結</button>
+<button class="sec" id="timerBtn">⏱ 開啟發言計時器</button></div>
+<div class="card"><h2 id="phaseTitle"></h2><div id="hostBtns"></div>
+<div class="mut" id="hostHint"></div></div>
+<div class="card"><h2>座位（法官看得到身分）</h2><div class="grid" id="hostSeats"></div></div>
+<div class="card"><h2>流程紀錄（法官）</h2><div class="log" id="hostLog"></div></div>
+</div>
+
+<div id="player" class="hidden">
+<div class="card" id="joinCard"><h2>選座位</h2>
+<input id="nameInput" placeholder="你的名字" maxlength="12">
+<div class="grid" id="joinSeats"></div><p class="mut">填好名字，點空座位入座。</p></div>
+<div class="card hidden" id="myCard"><h2 id="myTitle"></h2>
+<div class="role hidden" id="myRole"></div>
+<button id="showRoleBtn" style="width:100%">👁 點我看身分（再點藏起來）</button>
+<div id="myInfo" class="log"></div></div>
+<div class="card hidden" id="actCard"><h2 id="actTitle"></h2><div id="actBtns"></div></div>
+<div class="card"><h2 id="pubTitle">公開看板</h2><div class="grid" id="pubSeats"></div>
+<div class="log" id="pubLog" style="margin-top:8px"></div></div>
+</div>
+<footer>LiMoon 狼人殺主持台 v1.0.0 · © 2026 LiMoon<br>
+<a href="https://forms.gle/JmNqi2zrfPN7xtE39">錯誤回報</a></footer>
+</div>
+<script>"use strict";var qrcodegen;(E=>{class a{constructor(t,e,i,n){this.version=t;this.errorCorrectionLevel=e;if(t<a.MIN_VERSION||t>a.MAX_VERSION)throw new RangeError("Version value out of range");if(n<-1||n>7)throw new RangeError("Mask value out of range");this.size=t*4+17;let r=[];for(let o=0;o<this.size;o++)r.push(!1);for(let o=0;o<this.size;o++)this.modules.push(r.slice()),this.isFunction.push(r.slice());this.drawFunctionPatterns();const s=this.addEccAndInterleave(i);if(this.drawCodewords(s),n==-1){let o=1e9;for(let c=0;c<8;c++){this.applyMask(c),this.drawFormatBits(c);const l=this.getPenaltyScore();l<o&&(n=c,o=l),this.applyMask(c)}}f(0<=n&&n<=7),this.mask=n,this.applyMask(n),this.drawFormatBits(n),this.isFunction=[]}static encodeText(t,e){const i=E.QrSegment.makeSegments(t);return a.encodeSegments(i,e)}static encodeBinary(t,e){const i=E.QrSegment.makeBytes(t);return a.encodeSegments([i],e)}static encodeSegments(t,e,i=1,n=40,r=-1,s=!0){if(!(a.MIN_VERSION<=i&&i<=n&&n<=a.MAX_VERSION)||r<-1||r>7)throw new RangeError("Invalid value");let o,c;for(o=i;;o++){const u=a.getNumDataCodewords(o,e)*8,b=h.getTotalBits(t,o);if(b<=u){c=b;break}if(o>=n)throw new RangeError("Data too long")}for(const u of[a.Ecc.MEDIUM,a.Ecc.QUARTILE,a.Ecc.HIGH])s&&c<=a.getNumDataCodewords(o,u)*8&&(e=u);let l=[];for(const u of t){y(u.mode.modeBits,4,l),y(u.numChars,u.mode.numCharCountBits(o),l);for(const b of u.getData())l.push(b)}f(l.length==c);const w=a.getNumDataCodewords(o,e)*8;f(l.length<=w),y(0,Math.min(4,w-l.length),l),y(0,(8-l.length%8)%8,l),f(l.length%8==0);for(let u=236;l.length<w;u^=253)y(u,8,l);let A=[];for(;A.length*8<l.length;)A.push(0);return l.forEach((u,b)=>A[b>>>3]|=u<<7-(b&7)),new a(o,e,A,r)}size;mask;modules=[];isFunction=[];getModule(t,e){return 0<=t&&t<this.size&&0<=e&&e<this.size&&this.modules[e][t]}drawFunctionPatterns(){for(let e=0;e<this.size;e++)this.setFunctionModule(6,e,e%2==0),this.setFunctionModule(e,6,e%2==0);this.drawFinderPattern(3,3),this.drawFinderPattern(this.size-4,3),this.drawFinderPattern(3,this.size-4);const t=this.getAlignmentPatternPositions();t.forEach((e,i)=>{t.forEach((n,r)=>{i==0&&r==0||i==0&&r==t.length-1||i==t.length-1&&r==0||this.drawAlignmentPattern(e,n)})}),this.drawFormatBits(0),this.drawVersion()}drawFormatBits(t){const e=this.errorCorrectionLevel.formatBits<<3|t;let i=e;for(let r=0;r<10;r++)i=i<<1^(i>>>9)*1335;const n=(e<<10|i)^21522;f(n>>>15==0);for(let r=0;r<=5;r++)this.setFunctionModule(8,r,d(n,r));this.setFunctionModule(8,7,d(n,6)),this.setFunctionModule(8,8,d(n,7)),this.setFunctionModule(7,8,d(n,8));for(let r=9;r<15;r++)this.setFunctionModule(14-r,8,d(n,r));for(let r=0;r<8;r++)this.setFunctionModule(this.size-1-r,8,d(n,r));for(let r=8;r<15;r++)this.setFunctionModule(8,this.size-15+r,d(n,r));this.setFunctionModule(8,this.size-8,!0)}drawVersion(){if(this.version<7)return;let t=this.version;for(let i=0;i<12;i++)t=t<<1^(t>>>11)*7973;const e=this.version<<12|t;f(e>>>18==0);for(let i=0;i<18;i++){const n=d(e,i),r=this.size-11+i%3,s=Math.floor(i/3);this.setFunctionModule(r,s,n),this.setFunctionModule(s,r,n)}}drawFinderPattern(t,e){for(let i=-4;i<=4;i++)for(let n=-4;n<=4;n++){const r=Math.max(Math.abs(n),Math.abs(i)),s=t+n,o=e+i;0<=s&&s<this.size&&0<=o&&o<this.size&&this.setFunctionModule(s,o,r!=2&&r!=4)}}drawAlignmentPattern(t,e){for(let i=-2;i<=2;i++)for(let n=-2;n<=2;n++)this.setFunctionModule(t+n,e+i,Math.max(Math.abs(n),Math.abs(i))!=1)}setFunctionModule(t,e,i){this.modules[e][t]=i,this.isFunction[e][t]=!0}addEccAndInterleave(t){const e=this.version,i=this.errorCorrectionLevel;if(t.length!=a.getNumDataCodewords(e,i))throw new RangeError("Invalid argument");const n=a.NUM_ERROR_CORRECTION_BLOCKS[i.ordinal][e],r=a.ECC_CODEWORDS_PER_BLOCK[i.ordinal][e],s=Math.floor(a.getNumRawDataModules(e)/8),o=n-s%n,c=Math.floor(s/n);let l=[];const w=a.reedSolomonComputeDivisor(r);for(let u=0,b=0;u<n;u++){let m=t.slice(b,b+c-r+(u<o?0:1));b+=m.length;const g=a.reedSolomonComputeRemainder(m,w);u<o&&m.push(0),l.push(m.concat(g))}let A=[];for(let u=0;u<l[0].length;u++)l.forEach((b,m)=>{(u!=c-r||m>=o)&&A.push(b[u])});return f(A.length==s),A}drawCodewords(t){if(t.length!=Math.floor(a.getNumRawDataModules(this.version)/8))throw new RangeError("Invalid argument");let e=0;for(let i=this.size-1;i>=1;i-=2){i==6&&(i=5);for(let n=0;n<this.size;n++)for(let r=0;r<2;r++){const s=i-r,c=(i+1&2)==0?this.size-1-n:n;!this.isFunction[c][s]&&e<t.length*8&&(this.modules[c][s]=d(t[e>>>3],7-(e&7)),e++)}}f(e==t.length*8)}applyMask(t){if(t<0||t>7)throw new RangeError("Mask value out of range");for(let e=0;e<this.size;e++)for(let i=0;i<this.size;i++){let n;switch(t){case 0:n=(i+e)%2==0;break;case 1:n=e%2==0;break;case 2:n=i%3==0;break;case 3:n=(i+e)%3==0;break;case 4:n=(Math.floor(i/3)+Math.floor(e/2))%2==0;break;case 5:n=i*e%2+i*e%3==0;break;case 6:n=(i*e%2+i*e%3)%2==0;break;case 7:n=((i+e)%2+i*e%3)%2==0;break;default:throw new Error("Unreachable")}!this.isFunction[e][i]&&n&&(this.modules[e][i]=!this.modules[e][i])}}getPenaltyScore(){let t=0;for(let r=0;r<this.size;r++){let s=!1,o=0,c=[0,0,0,0,0,0,0];for(let l=0;l<this.size;l++)this.modules[r][l]==s?(o++,o==5?t+=a.PENALTY_N1:o>5&&t++):(this.finderPenaltyAddHistory(o,c),s||(t+=this.finderPenaltyCountPatterns(c)*a.PENALTY_N3),s=this.modules[r][l],o=1);t+=this.finderPenaltyTerminateAndCount(s,o,c)*a.PENALTY_N3}for(let r=0;r<this.size;r++){let s=!1,o=0,c=[0,0,0,0,0,0,0];for(let l=0;l<this.size;l++)this.modules[l][r]==s?(o++,o==5?t+=a.PENALTY_N1:o>5&&t++):(this.finderPenaltyAddHistory(o,c),s||(t+=this.finderPenaltyCountPatterns(c)*a.PENALTY_N3),s=this.modules[l][r],o=1);t+=this.finderPenaltyTerminateAndCount(s,o,c)*a.PENALTY_N3}for(let r=0;r<this.size-1;r++)for(let s=0;s<this.size-1;s++){const o=this.modules[r][s];o==this.modules[r][s+1]&&o==this.modules[r+1][s]&&o==this.modules[r+1][s+1]&&(t+=a.PENALTY_N2)}let e=0;for(const r of this.modules)e=r.reduce((s,o)=>s+(o?1:0),e);const i=this.size*this.size,n=Math.ceil(Math.abs(e*20-i*10)/i)-1;return f(0<=n&&n<=9),t+=n*a.PENALTY_N4,f(0<=t&&t<=2568888),t}getAlignmentPatternPositions(){if(this.version==1)return[];{const t=Math.floor(this.version/7)+2,e=Math.floor((this.version*8+t*3+5)/(t*4-4))*2;let i=[6];for(let n=this.size-7;i.length<t;n-=e)i.splice(1,0,n);return i}}static getNumRawDataModules(t){if(t<a.MIN_VERSION||t>a.MAX_VERSION)throw new RangeError("Version number out of range");let e=(16*t+128)*t+64;if(t>=2){const i=Math.floor(t/7)+2;e-=(25*i-10)*i-55,t>=7&&(e-=36)}return f(208<=e&&e<=29648),e}static getNumDataCodewords(t,e){return Math.floor(a.getNumRawDataModules(t)/8)-a.ECC_CODEWORDS_PER_BLOCK[e.ordinal][t]*a.NUM_ERROR_CORRECTION_BLOCKS[e.ordinal][t]}static reedSolomonComputeDivisor(t){if(t<1||t>255)throw new RangeError("Degree out of range");let e=[];for(let n=0;n<t-1;n++)e.push(0);e.push(1);let i=1;for(let n=0;n<t;n++){for(let r=0;r<e.length;r++)e[r]=a.reedSolomonMultiply(e[r],i),r+1<e.length&&(e[r]^=e[r+1]);i=a.reedSolomonMultiply(i,2)}return e}static reedSolomonComputeRemainder(t,e){let i=e.map(n=>0);for(const n of t){const r=n^i.shift();i.push(0),e.forEach((s,o)=>i[o]^=a.reedSolomonMultiply(s,r))}return i}static reedSolomonMultiply(t,e){if(t>>>8||e>>>8)throw new RangeError("Byte out of range");let i=0;for(let n=7;n>=0;n--)i=i<<1^(i>>>7)*285,i^=(e>>>n&1)*t;return f(i>>>8==0),i}finderPenaltyCountPatterns(t){const e=t[1];f(e<=this.size*3);const i=e>0&&t[2]==e&&t[3]==e*3&&t[4]==e&&t[5]==e;return(i&&t[0]>=e*4&&t[6]>=e?1:0)+(i&&t[6]>=e*4&&t[0]>=e?1:0)}finderPenaltyTerminateAndCount(t,e,i){return t&&(this.finderPenaltyAddHistory(e,i),e=0),e+=this.size,this.finderPenaltyAddHistory(e,i),this.finderPenaltyCountPatterns(i)}finderPenaltyAddHistory(t,e){e[0]==0&&(t+=this.size),e.pop(),e.unshift(t)}static MIN_VERSION=1;static MAX_VERSION=40;static PENALTY_N1=3;static PENALTY_N2=3;static PENALTY_N3=40;static PENALTY_N4=10;static ECC_CODEWORDS_PER_BLOCK=[[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],[-1,13,22,18,26,18,24,18,22,20,24,28,26,24,20,30,24,28,28,26,30,28,30,30,30,30,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],[-1,17,28,22,16,22,28,26,26,24,28,24,28,22,24,24,30,28,28,26,28,30,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30]];static NUM_ERROR_CORRECTION_BLOCKS=[[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49],[-1,1,1,2,2,4,4,6,6,8,8,8,10,12,16,12,17,16,18,21,20,23,23,25,27,29,34,34,35,38,40,43,45,48,51,53,56,59,62,65,68],[-1,1,1,2,4,4,4,5,6,8,8,11,11,16,16,18,16,19,21,25,25,25,34,30,32,35,37,40,42,45,48,51,54,57,60,63,66,70,74,77,81]]}E.QrCode=a;function y(p,t,e){if(t<0||t>31||p>>>t)throw new RangeError("Value out of range");for(let i=t-1;i>=0;i--)e.push(p>>>i&1)}function d(p,t){return(p>>>t&1)!=0}function f(p){if(!p)throw new Error("Assertion error")}class h{constructor(t,e,i){this.mode=t;this.numChars=e;this.bitData=i;if(e<0)throw new RangeError("Invalid argument");this.bitData=i.slice()}static makeBytes(t){let e=[];for(const i of t)y(i,8,e);return new h(h.Mode.BYTE,t.length,e)}static makeNumeric(t){if(!h.isNumeric(t))throw new RangeError("String contains non-numeric characters");let e=[];for(let i=0;i<t.length;){const n=Math.min(t.length-i,3);y(parseInt(t.substring(i,i+n),10),n*3+1,e),i+=n}return new h(h.Mode.NUMERIC,t.length,e)}static makeAlphanumeric(t){if(!h.isAlphanumeric(t))throw new RangeError("String contains unencodable characters in alphanumeric mode");let e=[],i;for(i=0;i+2<=t.length;i+=2){let n=h.ALPHANUMERIC_CHARSET.indexOf(t.charAt(i))*45;n+=h.ALPHANUMERIC_CHARSET.indexOf(t.charAt(i+1)),y(n,11,e)}return i<t.length&&y(h.ALPHANUMERIC_CHARSET.indexOf(t.charAt(i)),6,e),new h(h.Mode.ALPHANUMERIC,t.length,e)}static makeSegments(t){return t==""?[]:h.isNumeric(t)?[h.makeNumeric(t)]:h.isAlphanumeric(t)?[h.makeAlphanumeric(t)]:[h.makeBytes(h.toUtf8ByteArray(t))]}static makeEci(t){let e=[];if(t<0)throw new RangeError("ECI assignment value out of range");if(t<128)y(t,8,e);else if(t<16384)y(2,2,e),y(t,14,e);else if(t<1e6)y(6,3,e),y(t,21,e);else throw new RangeError("ECI assignment value out of range");return new h(h.Mode.ECI,0,e)}static isNumeric(t){return h.NUMERIC_REGEX.test(t)}static isAlphanumeric(t){return h.ALPHANUMERIC_REGEX.test(t)}getData(){return this.bitData.slice()}static getTotalBits(t,e){let i=0;for(const n of t){const r=n.mode.numCharCountBits(e);if(n.numChars>=1<<r)return 1/0;i+=4+r+n.bitData.length}return i}static toUtf8ByteArray(t){t=encodeURI(t);let e=[];for(let i=0;i<t.length;i++)t.charAt(i)!="%"?e.push(t.charCodeAt(i)):(e.push(parseInt(t.substring(i+1,i+3),16)),i+=2);return e}static NUMERIC_REGEX=/^[0-9]*$/;static ALPHANUMERIC_REGEX=/^[A-Z0-9 $%*+.\/:-]*$/;static ALPHANUMERIC_CHARSET="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"}E.QrSegment=h})(qrcodegen||={}),(y=>{let a;(f=>{class d{constructor(E,p){this.ordinal=E;this.formatBits=p}static LOW=new d(0,1);static MEDIUM=new d(1,0);static QUARTILE=new d(2,3);static HIGH=new d(3,2)}f.Ecc=d})(a=y.QrCode||={})})(qrcodegen||={}),(y=>{let a;(f=>{class d{constructor(E,p){this.modeBits=E;this.numBitsCharCount=p}static NUMERIC=new d(1,[10,12,14]);static ALPHANUMERIC=new d(2,[9,11,13]);static BYTE=new d(4,[8,16,16]);static KANJI=new d(8,[8,10,12]);static ECI=new d(7,[0,0,0]);numCharCountBits(E){return this.numBitsCharCount[Math.floor((E+7)/17)]}}f.Mode=d})(a=y.QrSegment||={})})(qrcodegen||={});
+</script>
+<script>
+"use strict";
+/* ============ 極簡 MQTT 3.1.1 over WebSocket 用戶端（QoS 0） ============ */
+function encStr(s){const b=new TextEncoder().encode(s);return [b.length>>8,b.length&255,...b];}
+function encLen(n){const o=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=0x80;o.push(d);}while(n>0);return o;}
+class MiniMQTT{
+  constructor(urls,onMsg,onStatus){
+    this.urls=urls;this.onMsg=onMsg;this.onStatus=onStatus;
+    this.subs=new Set();this.closed=false;this.idx=0;this.pingTimer=null;this.retryTimer=null;
+    this.clientId="limoon-"+Math.random().toString(36).slice(2,12);
+  }
+  connect(){
+    if(this.closed)return;
+    const url=this.urls[this.idx%this.urls.length];
+    let ws;
+    try{ws=new WebSocket(url,["mqtt"]);}catch(e){this.scheduleRetry();return;}
+    ws.binaryType="arraybuffer";this.ws=ws;this.buf=new Uint8Array(0);
+    const failTimer=setTimeout(()=>{try{ws.close();}catch(e){}},8000);
+    ws.onopen=()=>{
+      const vh=[...encStr("MQTT"),4,0x02,0,30]; // protocol, level, clean session, keepalive 30s
+      const payload=encStr(this.clientId);
+      this.send(0x10,[...vh,...payload]);
+    };
+    ws.onmessage=(ev)=>{
+      clearTimeout(failTimer);
+      const data=new Uint8Array(ev.data);
+      const merged=new Uint8Array(this.buf.length+data.length);
+      merged.set(this.buf);merged.set(data,this.buf.length);this.buf=merged;
+      this.drain();
+    };
+    ws.onclose=()=>{clearTimeout(failTimer);this.stopPing();if(!this.closed){this.onStatus(false);this.scheduleRetry();}};
+    ws.onerror=()=>{try{ws.close();}catch(e){}};
+  }
+  scheduleRetry(){this.idx++;clearTimeout(this.retryTimer);this.retryTimer=setTimeout(()=>this.connect(),2000);}
+  send(type,body){if(this.ws&&this.ws.readyState===1)this.ws.send(new Uint8Array([type,...encLen(body.length),...body]));}
+  drain(){
+    for(;;){
+      if(this.buf.length<2)return;
+      let mult=1,len=0,pos=1,digit;
+      do{
+        if(pos>=this.buf.length)return;
+        digit=this.buf[pos++];len+=(digit&127)*mult;mult*=128;
+      }while(digit&128);
+      if(this.buf.length<pos+len)return;
+      const type=this.buf[0]>>4;
+      this.lastFlags=this.buf[0];
+      const body=this.buf.slice(pos,pos+len);
+      this.buf=this.buf.slice(pos+len);
+      if(type===2){ // CONNACK
+        if(body[1]===0){
+          this.onStatus(true);
+          this.subs.forEach(t=>this.doSubscribe(t));
+          this.startPing();
+          if(this.onConnect)this.onConnect();
+        }else{try{this.ws.close();}catch(e){}}
+      }else if(type===3){ // PUBLISH
+        const flags=this.lastFlags||0;
+        const qos=(flags>>1)&3;
+        const tlen=(body[0]<<8)|body[1];
+        const topic=new TextDecoder().decode(body.slice(2,2+tlen));
+        const payload=new TextDecoder().decode(body.slice(2+tlen+(qos>0?2:0)));
+        this.onMsg(topic,payload);
+      }
+    }
+  }
+  startPing(){this.stopPing();this.pingTimer=setInterval(()=>this.send(0xC0,[]),20000);}
+  stopPing(){if(this.pingTimer)clearInterval(this.pingTimer);}
+  doSubscribe(topic){this.send(0x82,[0,1,...encStr(topic),0]);}
+  subscribe(topic){this.subs.add(topic);if(this.ws&&this.ws.readyState===1)this.doSubscribe(topic);}
+  publish(topic,payload,retain){
+    const body=[...encStr(topic),...new TextEncoder().encode(payload)];
+    this.send(retain?0x31:0x30,body);
+  }
+  close(){this.closed=true;this.stopPing();clearTimeout(this.retryTimer);try{this.ws.close();}catch(e){}}
+}
+
+/* 同時連上所有 broker：主持與觀看只要有任一台共同連得上就碰得到，
+   不會因各自輪替到不同 broker 而互相收不到訊息（觀看台數不增加的主因）。
+   訊息會從多台重複送達，App 層以 sentAt / 觀看者 id 去重。 */
+class MultiMQTT{
+  constructor(urls,onMsg,onStatus){
+    this.onMsg=onMsg;this.onStatus=onStatus;this.onConnect=null;
+    this.clientId="limoon-"+Math.random().toString(36).slice(2,12);
+    this.connected=new Array(urls.length).fill(false);
+    this.clients=urls.map((url,i)=>{
+      const c=new MiniMQTT([url],onMsg,on=>{
+        this.connected[i]=on;
+        this.onStatus(this.connected.some(Boolean));
+      });
+      c.onConnect=()=>{if(this.onConnect)this.onConnect();};
+      return c;
+    });
+  }
+  connect(){this.clients.forEach(c=>c.connect());}
+  subscribe(topic){this.clients.forEach(c=>c.subscribe(topic));}
+  publish(topic,payload,retain){this.clients.forEach(c=>c.publish(topic,payload,retain));}
+  close(){this.clients.forEach(c=>c.close());}
+}
+
+
+const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+const $=id=>document.getElementById(id), esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const BOARDS={
+ std:{name:"標準12人預女獵白",roles:["預言家","女巫","獵人","白癡","平民","平民","平民","平民","狼人","狼人","狼人","狼人"]},
+ beauty:{name:"狼美人騎士12人",roles:["預言家","女巫","獵人","騎士","平民","平民","平民","平民","狼美人","狼人","狼人","狼人"]}
+};
+const WOLF=r=>r==="狼人"||r==="狼美人", GOD=r=>["預言家","女巫","獵人","白癡","騎士"].includes(r);
+const PHASE={lobby:"等待入座",dealt:"已發牌・看身分",night:"夜晚行動",sheriffRun:"警長競選・上警",sheriffVote:"警長投票",day:"白天發言",vote:"放逐投票",ended:"遊戲結束"};
+let mqtt=null,mode=null,room="",sentAt=0;
+const topicState=()=>"limoon/host/"+room+"/state",topicCmd=()=>"limoon/host/"+room+"/cmd",topicPriv=t=>"limoon/host/"+room+"/priv/"+t;
+function connect(onMsg){mqtt=new MultiMQTT(BROKERS,onMsg,on=>{$("conn").textContent=on?"🟢 已連線":"🔴 連線中斷，自動重連…";});mqtt.connect();}
+function rand(n){let s="";const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789";for(let i=0;i<n;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+
+/* ================= 主持人 ================= */
+let G=null;
+function newGame(board){return{board,phase:"lobby",day:1,sheriff:0,winner:"",
+ seats:Array.from({length:12},()=>({name:"",token:"",test:false,role:"",alive:true,idiot:false})),
+ witch:{antidote:true,poison:true},night:{wolf:{},seer:0,witch:null,charm:0},seerHist:[],
+ votes:{},run:{},log:[],pubLog:[],lastCharm:0,charmNow:0};}
+function hlog(s){G.log.push(s);} function plog(s){G.pubLog.push(s);hlog(s);}
+function aliveSeats(){return G.seats.map((s,i)=>i+1).filter(i=>G.seats[i-1].alive&&G.seats[i-1].name);}
+function publish(){
+ sentAt=Date.now();
+ const pub={t:sentAt,board:BOARDS[G.board].name,phase:G.phase,day:G.day,sheriff:G.sheriff,winner:G.winner,
+  seats:G.seats.map(s=>({name:s.name,alive:s.alive,test:s.test,idiot:s.idiot})),
+  candidates:Object.keys(G.run).filter(k=>G.run[k]).map(Number),
+  voteCount:Object.keys(G.votes).length,pubLog:G.pubLog.slice(-40),
+  reveal:G.phase==="ended"?G.seats.map(s=>s.role):null};
+ mqtt.publish(topicState(),JSON.stringify(pub),true);
+ G.seats.forEach((s,i)=>{if(!s.token)return;
+  const priv={t:sentAt,seat:i+1,role:s.role,alive:s.alive,phase:G.phase,day:G.day,
+   wolves:WOLF(s.role)?G.seats.map((x,j)=>WOLF(x.role)?j+1:0).filter(Boolean):[],
+   seerHist:s.role==="預言家"?G.seerHist:[],
+   knife:(s.role==="女巫"&&G.witch.antidote&&G.phase==="night")?knifeTarget():0,
+   witch:s.role==="女巫"?G.witch:null,
+   nightDone:!!nightDoneOf(i+1),myVote:G.votes[i+1]||0,myRun:!!G.run[i+1]};
+  mqtt.publish(topicPriv(s.token),JSON.stringify(priv),true);});
+ renderHost();
+}
+function knifeTarget(){const p=Object.values(G.night.wolf);if(!p.length)return 0;
+ return p.every(x=>x===p[0])?p[0]:-1;}
+function nightDoneOf(seat){const r=G.seats[seat-1].role;
+ if(WOLF(r))return G.night.wolf[seat]||(r==="狼美人"&&G.night.charm);
+ if(r==="預言家")return G.night.seer; if(r==="女巫")return G.night.witch; return true;}
+function checkWin(){if(G.phase==="ended")return;
+ const a=aliveSeats(),wolves=a.filter(i=>WOLF(G.seats[i-1].role)),
+  gods=a.filter(i=>GOD(G.seats[i-1].role)),folk=a.filter(i=>G.seats[i-1].role==="平民");
+ let w="";if(!wolves.length)w="好人陣營勝利";else if(!gods.length||!folk.length)w="狼人陣營勝利";
+ if(w){G.winner=w;G.phase="ended";plog("🏆 "+w+"（屠邊制）");}}
+function kill(seat,why){const s=G.seats[seat-1];if(!s.alive)return;s.alive=false;
+ plog("💀 "+seat+"號 "+s.name+" 出局（"+why+"）");
+ if(s.role==="獵人")hlog("🔫 "+seat+"號是獵人，可在座位卡按「獵人開槍」選目標（毒死不能開槍，法官判斷）。");
+ if(s.role==="狼美人"&&G.charmNow&&why!=="騎士決鬥"){const c=G.charmNow;G.charmNow=0;
+  if(G.seats[c-1].alive)kill(c,"狼美人魅惑殉情");}
+ if(G.sheriff===seat){G.sheriff=0;plog("👮 警長出局，警徽由法官在座位卡指定傳給存活者或撕掉。");}
+ checkWin();}
+function resolveNight(){
+ const knife=knifeTarget(),w=G.night.witch||{};
+ if(G.night.seer){const t=G.night.seer;G.seerHist.push({day:G.day,seat:t,wolf:WOLF(G.seats[t-1].role)});
+  hlog("🔮 預言家查驗 "+t+"號："+(WOLF(G.seats[t-1].role)?"狼人":"好人"));}
+ hlog("🌙 第"+G.day+"夜：刀口 "+(knife>0?knife+"號":knife<0?"狼隊意見不一致，無刀":"無")+
+  "，女巫 "+(w.save?"救人":w.poison?"毒 "+w.poison+"號":"不用藥")+
+  (G.night.charm?"，狼美人魅惑 "+G.night.charm+"號":""));
+ if(w.save)G.witch.antidote=false; if(w.poison)G.witch.poison=false;
+ G.lastCharm=G.night.charm||G.lastCharm;G.charmNow=G.night.charm||G.charmNow;
+ const deaths=[];
+ if(knife>0&&!w.save)deaths.push([knife,"夜晚死訊"]);
+ if(w.poison&&w.poison!==knife)deaths.push([w.poison,"夜晚死訊"]);
+ if(!deaths.length)plog("🌅 第"+G.day+"天天亮：平安夜");
+ else plog("🌅 第"+G.day+"天天亮，死訊如下：");
+ deaths.forEach(d=>kill(d[0],d[1]));
+ G.night={wolf:{},seer:0,witch:null,charm:0};G.votes={};G.run={};
+ if(G.phase!=="ended")G.phase=(G.day===1&&!G.sheriff)?"sheriffRun":"day";
+ publish();}
+function tallyVotes(kind){
+ const cand=kind==="sheriff"?Object.keys(G.run).filter(k=>G.run[k]).map(Number):aliveSeats();
+ const counts={};let abstain=[];
+ aliveSeats().forEach(i=>{if(kind==="sheriff"&&G.run[i])return;
+  const v=G.votes[i];if(!v)abstain.push(i);else counts[v]=(counts[v]||[]).concat(i);});
+ Object.keys(counts).sort((a,b)=>a-b).forEach(t=>plog("🗳 "+counts[t].join("、")+" 投給 "+t+"號"));
+ if(abstain.length)plog("🗳 "+abstain.join("、")+" 棄票");
+ const sorted=Object.entries(counts).sort((a,b)=>b[1].length-a[1].length);
+ G.votes={};
+ if(!sorted.length||(sorted[1]&&sorted[0][1].length===sorted[1][1].length)){
+  plog(kind==="sheriff"?"👮 警長平票／無人當選，法官可再投一次或直接進白天。":"🗳 平票，無人出局。");
+  if(kind!=="sheriff")G.phase="night",G.day++,G.night={wolf:{},seer:0,witch:null,charm:0};
+  publish();return;}
+ const top=Number(sorted[0][0]);
+ if(kind==="sheriff"){G.sheriff=top;plog("👮 "+top+"號當選警長");G.phase="day";}
+ else{const s=G.seats[top-1];
+  if(s.role==="白癡"&&!s.idiot){s.idiot=true;plog("🤪 "+top+"號翻牌白癡，免於放逐，之後無投票權。");}
+  else kill(top,"放逐投票");
+  if(G.phase!=="ended"){G.phase="night";G.day++;G.night={wolf:{},seer:0,witch:null,charm:0};}}
+ publish();}
+function hostCmd(m){
+ const seat=m.seat,s=G.seats[seat-1];if(!s)return;
+ if(m.type==="join"){if(G.phase!=="lobby"||s.name)return;
+  s.name=String(m.name||"玩家").slice(0,12);s.token=m.token;s.test=false;
+  hlog(seat+"號 "+s.name+" 入座");publish();}
+ else if(m.type==="leave"&&s.token===m.token&&G.phase==="lobby"){s.name="";s.token="";publish();}
+ else if(s.token!==m.token)return;
+ else if(m.type==="night"&&G.phase==="night"&&s.alive){
+  if(WOLF(s.role)&&m.kind==="kill")G.night.wolf[seat]=m.target;
+  if(s.role==="狼美人"&&m.kind==="charm"&&m.target!==seat&&m.target!==G.lastCharm)G.night.charm=m.target;
+  if(s.role==="預言家"&&m.kind==="check")G.night.seer=m.target;
+  if(s.role==="女巫"&&m.kind==="witch")G.night.witch=m.value;
+  hlog("🌙 "+seat+"號（"+s.role+"）已行動");publish();}
+ else if(m.type==="run"&&G.phase==="sheriffRun"&&s.alive){G.run[seat]=!!m.yes;publish();}
+ else if(m.type==="vote"&&s.alive&&!s.idiot){
+  if(G.phase==="sheriffVote"&&!G.run[seat])G.votes[seat]=m.target;
+  if(G.phase==="vote")G.votes[seat]=m.target;
+  publish();}
+ else if(m.type==="duel"&&G.phase==="day"&&s.role==="騎士"&&s.alive){
+  const t=m.target;plog("⚔️ 騎士 "+seat+"號決鬥 "+t+"號："+(WOLF(G.seats[t-1].role)?"是狼人":"不是狼人"));
+  kill(WOLF(G.seats[t-1].role)?t:seat,"騎士決鬥");publish();}
+}
+function renderHost(){
+ $("phaseTitle").textContent=PHASE[G.phase]+"・第"+G.day+"天・"+BOARDS[G.board].name;
+ const B=$("hostBtns");B.innerHTML="";
+ const btn=(label,fn,cls)=>{const b=document.createElement("button");b.textContent=label;if(cls)b.className=cls;b.onclick=fn;B.appendChild(b);};
+ if(G.phase==="lobby"){
+  btn("🤖 空位補測試玩家",()=>{G.seats.forEach((s,i)=>{if(!s.name){s.name="測試"+(i+1);s.test=true;s.token="";}});publish();},"sec");
+  btn("🂡 發牌（坐滿12人）",()=>{if(G.seats.some(s=>!s.name)){alert("還沒坐滿");return;}
+   const roles=BOARDS[G.board].roles.slice();
+   for(let i=roles.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[roles[i],roles[j]]=[roles[j],roles[i]];}
+   G.seats.forEach((s,i)=>{s.role=roles[i];s.alive=true;s.idiot=false;});
+   G.phase="dealt";plog("🂡 已發牌，請玩家看自己身分。");publish();});
+ }
+ if(G.phase==="dealt")btn("🌙 進入夜晚",()=>{G.phase="night";plog("🌙 天黑請閉眼");publish();});
+ if(G.phase==="night"){btn("🤖 測試玩家隨機行動",testNight,"sec");
+  btn("🌅 結算夜晚・公布死訊",resolveNight);}
+ if(G.phase==="sheriffRun")btn("🗳 開始警長投票",()=>{G.phase="sheriffVote";G.votes={};plog("👮 警長投票開始，候選人："+Object.keys(G.run).filter(k=>G.run[k]).join("、"));publish();});
+ if(G.phase==="sheriffVote")btn("👮 結算警長投票",()=>tallyVotes("sheriff"));
+ if(G.phase==="day"){btn("🗳 開始放逐投票",()=>{G.phase="vote";G.votes={};plog("🗳 放逐投票開始");publish();});
+  btn("🌙 直接進夜晚",()=>{G.phase="night";G.day++;publish();},"sec");}
+ if(G.phase==="vote"){btn("🤖 測試玩家隨機投票",testVote,"sec");
+  btn("🗳 結算投票",()=>tallyVotes("exile"));}
+ if(G.phase==="ended")btn("🔄 重置牌局（保留名單）",()=>{const keep=G.seats.map(s=>({name:s.name,token:s.token,test:s.test}));
+  const board=G.board;G=newGame(board);keep.forEach((k,i)=>Object.assign(G.seats[i],k));
+  plog("🔄 新的一局，等待發牌");publish();});
+ btn("🗑 完全重置房間",()=>{if(confirm("清空名單與牌局？")){G=newGame(G.board);publish();}},"danger");
+ $("hostHint").textContent=G.phase==="night"?"等神職/狼隊在手機行動完，再按結算。狼隊要選同一人才有刀。":
+  G.phase==="lobby"?"玩家掃 QR 入座；自己測試可補測試玩家。":"";
+ $("hostSeats").innerHTML=G.seats.map((s,i)=>
+  '<div class="seat'+(s.alive?"":" dead")+'"><b>'+(i+1)+'號</b>'+(G.sheriff===i+1?" 👮":"")+
+  "<br>"+esc(s.name||"空位")+(s.test?"（測試）":"")+
+  (s.role?"<br><span class='tag'>"+s.role+"</span>":"")+
+  (s.name?'<br><button data-act="toggle" data-seat="'+(i+1)+'">'+(s.alive?"標記出局":"恢復")+"</button>"+
+   '<button data-act="sheriff" data-seat="'+(i+1)+'">給警徽</button>'+
+   (s.role==="獵人"?'<button data-act="hunter" data-seat="'+(i+1)+'">獵人開槍</button>':""):"")+"</div>").join("");
+ $("hostSeats").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  const seat=Number(b.dataset.seat),s=G.seats[seat-1];
+  if(b.dataset.act==="toggle"){if(s.alive)kill(seat,"法官判定");else{s.alive=true;plog(seat+"號恢復存活");}publish();}
+  if(b.dataset.act==="sheriff"){G.sheriff=seat;plog("👮 警徽給 "+seat+"號");publish();}
+  if(b.dataset.act==="hunter"){const t=Number(prompt("獵人開槍帶走幾號？（0=不開槍）"));
+   if(t>=1&&t<=12)kill(t,"獵人開槍");publish();}
+ });
+ $("hostLog").textContent=G.log.slice(-50).join("\n");
+}
+function testNight(){G.seats.forEach((s,i)=>{if(!s.test||!s.alive)return;const seat=i+1;
+ const others=aliveSeats().filter(x=>x!==seat),pick=others[Math.floor(Math.random()*others.length)];
+ if(WOLF(s.role)){const folk=aliveSeats().filter(x=>!WOLF(G.seats[x-1].role));
+  G.night.wolf[seat]=folk[0];if(s.role==="狼美人"&&!G.night.charm)G.night.charm=pick;}
+ if(s.role==="預言家")G.night.seer=pick;
+ if(s.role==="女巫")G.night.witch={};});
+ hlog("🤖 測試玩家已行動");publish();}
+function testVote(){G.seats.forEach((s,i)=>{if(s.test&&s.alive&&!s.idiot){
+ const others=aliveSeats().filter(x=>x!==i+1);G.votes[i+1]=others[Math.floor(Math.random()*others.length)];}});
+ publish();}
+$("createBtn").onclick=()=>{
+ mode="host";room=rand(4);G=newGame($("boardSel").value);
+ $("home").classList.add("hidden");$("host").classList.remove("hidden");
+ $("roomCode").textContent=room;
+ const url=location.origin+location.pathname+"?room="+room;
+ $("joinUrl").textContent=url;
+ try{const qr=qrcodegen.QrCode.encodeText(url,qrcodegen.QrCode.Ecc.MEDIUM);
+  const c=$("qr"),ctx=c.getContext("2d"),n=qr.size,scale=Math.floor(220/(n+2));
+  c.width=c.height=scale*(n+2);ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle="#000";
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.getModule(x,y))ctx.fillRect((x+1)*scale,(y+1)*scale,scale,scale);
+ }catch(e){}
+ $("copyBtn").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(url);
+ $("timerBtn").onclick=()=>window.open("index.html","_blank");
+ connect((topic,payload)=>{if(topic!==topicCmd())return;
+  try{hostCmd(JSON.parse(payload));}catch(e){}});
+ mqtt.onConnect=()=>{mqtt.subscribe(topicCmd());publish();};
+ renderHost();
+};
+
+/* ================= 玩家 ================= */
+let me={seat:0,token:localStorage.getItem("hostToken")||"",name:localStorage.getItem("hostName")||""};
+let pub=null,priv=null,lastPub=0,lastPriv=0;
+function cmd(m){m.seat=me.seat;m.token=me.token;m.t=Date.now();mqtt.publish(topicCmd(),JSON.stringify(m),false);}
+function enterPlayer(code){
+ mode="player";room=code.toUpperCase();
+ $("home").classList.add("hidden");$("player").classList.remove("hidden");
+ if(me.name)$("nameInput").value=me.name;
+ connect((topic,payload)=>{let m;try{m=JSON.parse(payload);}catch(e){return;}
+  if(topic===topicState()&&m.t>lastPub){lastPub=m.t;pub=m;renderPlayer();}
+  if(me.token&&topic===topicPriv(me.token)&&m.t>lastPriv){lastPriv=m.t;priv=m;renderPlayer();}});
+ mqtt.onConnect=()=>{mqtt.subscribe(topicState());if(me.token)mqtt.subscribe(topicPriv(me.token));};
+}
+$("joinPageBtn").onclick=()=>{const c=$("roomInput").value.trim();if(c)enterPlayer(c);};
+function seatBtns(el,filter,label,fn){
+ el.innerHTML="";pub.seats.forEach((s,i)=>{const seat=i+1;if(!filter(seat,s))return;
+  const b=document.createElement("button");b.className="sec";
+  b.textContent=seat+"號 "+(s.name||"");b.onclick=()=>fn(seat);el.appendChild(b);});
+ if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>fn(0);el.appendChild(b);}}
+function renderPlayer(){
+ if(!pub)return;
+ $("pubTitle").textContent="公開看板・"+pub.board+"・"+PHASE[pub.phase]+"・第"+pub.day+"天";
+ $("pubSeats").innerHTML=pub.seats.map((s,i)=>
+  '<div class="seat'+(s.alive?"":" dead")+(me.seat===i+1?" me":"")+'"><b>'+(i+1)+'號</b>'+(pub.sheriff===i+1?" 👮":"")+
+  "<br>"+esc(s.name||"空位")+(pub.candidates.includes(i+1)?"<br><span class='tag'>上警</span>":"")+
+  (pub.reveal&&pub.reveal[i]?"<br><span class='tag'>"+pub.reveal[i]+"</span>":"")+"</div>").join("");
+ $("pubLog").textContent=pub.pubLog.join("\n");
+ if(!me.seat){
+  $("joinSeats").innerHTML=pub.seats.map((s,i)=>
+   '<div class="seat"><b>'+(i+1)+'號</b><br>'+(s.name?esc(s.name):'<button data-seat="'+(i+1)+'">入座</button>')+"</div>").join("");
+  $("joinSeats").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+   const name=$("nameInput").value.trim();if(!name){alert("先填名字");return;}
+   me.seat=Number(b.dataset.seat);me.name=name;
+   if(!me.token){me.token=rand(16);localStorage.setItem("hostToken",me.token);}
+   localStorage.setItem("hostName",name);
+   mqtt.subscribe(topicPriv(me.token));
+   cmd({type:"join",name});renderPlayer();});
+  return;}
+ $("joinCard").classList.add("hidden");$("myCard").classList.remove("hidden");
+ $("myTitle").textContent="我是 "+me.seat+"號 "+me.name+(priv&&!priv.alive?"（已出局）":"");
+ if(priv&&priv.role)$("myRole").textContent=priv.role;
+ $("myInfo").textContent=priv?[
+  priv.wolves.length?"🐺 狼隊友："+priv.wolves.join("、")+"號":"",
+  priv.seerHist.length?"🔮 查驗："+priv.seerHist.map(h=>"第"+h.day+"夜 "+h.seat+"號="+(h.wolf?"狼人":"好人")).join("；"):"",
+  priv.role==="女巫"&&priv.witch?"🧪 解藥"+(priv.witch.antidote?"還在":"已用")+"・毒藥"+(priv.witch.poison?"還在":"已用"):""
+ ].filter(Boolean).join("\n"):"";
+ const A=$("actCard"),B=$("actBtns");let show=false;
+ const title=t=>{$("actTitle").textContent=t;show=true;};
+ if(priv&&priv.alive){
+  if(pub.phase==="night"&&!priv.nightDone){
+   if(WOLF(priv.role)){title("🌙 狼隊今晚刀誰？（全隊選同一人）");
+    seatBtns(B,(seat,s)=>s.alive&&seat!==me.seat,"",t=>cmd({type:"night",kind:"kill",target:t}));
+    if(priv.role==="狼美人"){const p=document.createElement("p");p.textContent="魅惑誰？（不能選自己或上一晚同一人）";B.appendChild(p);
+     const d=document.createElement("div");B.appendChild(d);
+     seatBtns(d,(seat,s)=>s.alive&&seat!==me.seat,"",t=>cmd({type:"night",kind:"charm",target:t}));}}
+   else if(priv.role==="預言家"){title("🔮 今晚查驗誰？");
+    seatBtns(B,(seat,s)=>s.alive&&seat!==me.seat,"",t=>cmd({type:"night",kind:"check",target:t}));}
+   else if(priv.role==="女巫"){title("🧪 女巫行動"+(priv.knife>0?"（今晚刀口："+priv.knife+"號）":priv.knife<0?"（狼隊未定刀）":""));
+    B.innerHTML="";
+    if(priv.witch.antidote&&priv.knife>0){const b=document.createElement("button");b.textContent="💊 用解藥救 "+priv.knife+"號";
+     b.onclick=()=>cmd({type:"night",kind:"witch",value:{save:true}});B.appendChild(b);}
+    if(priv.witch.poison){const p=document.createElement("p");p.textContent="毒誰？";B.appendChild(p);
+     const d=document.createElement("div");B.appendChild(d);
+     seatBtns(d,(seat,s)=>s.alive&&seat!==me.seat,"",t=>cmd({type:"night",kind:"witch",value:{poison:t}}));}
+    const b=document.createElement("button");b.className="sec";b.textContent="不用藥";
+    b.onclick=()=>cmd({type:"night",kind:"witch",value:{}});B.appendChild(b);}
+  }
+  if(pub.phase==="night"&&priv.nightDone){title("🌙 已行動，等待天亮");B.innerHTML="";}
+  if(pub.phase==="sheriffRun"){title("👮 要上警競選警長嗎？");B.innerHTML="";
+   [["🙋 上警",true],["不上警",false]].forEach(x=>{const b=document.createElement("button");
+    b.textContent=x[0]+(priv.myRun===x[1]?" ✓":"");b.onclick=()=>cmd({type:"run",yes:x[1]});B.appendChild(b);});}
+  if(pub.phase==="sheriffVote"&&!priv.myRun){title("👮 投警長給誰？");
+   seatBtns(B,seat=>pub.candidates.includes(seat),"棄票",t=>cmd({type:"vote",target:t}));}
+  if(pub.phase==="day"&&priv.role==="騎士"){title("⚔️ 騎士決鬥（白天限定）");
+   seatBtns(B,(seat,s)=>s.alive&&seat!==me.seat,"",t=>{if(confirm("決鬥 "+t+"號？"))cmd({type:"duel",target:t});});}
+  if(pub.phase==="vote"){title("🗳 放逐投票：投給誰？");
+   seatBtns(B,(seat,s)=>s.alive&&seat!==me.seat,"棄票",t=>cmd({type:"vote",target:t}));}
+ }
+ A.classList.toggle("hidden",!show);
+}
+$("showRoleBtn").onclick=()=>$("myRole").classList.toggle("hidden");
+const q=new URLSearchParams(location.search).get("room");
+if(q){$("roomInput").value=q.toUpperCase();enterPlayer(q);}
+</script></body></html>
