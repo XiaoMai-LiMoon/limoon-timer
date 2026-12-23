@@ -599,7 +599,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.5 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.6 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -775,7 +775,12 @@ var p = player();
 $("editorTitle").textContent = displayName(state.selected) + "玩家";
 $("editorSub").textContent = "備註";
 $("noteLabel").textContent = "備註紀錄";
-if (document.activeElement!== $("noteInput")) $("noteInput").value = p.note || "";
+var noteEl = $("noteInput");
+/* 同一位玩家打字中不重設，避免游標亂掉；切換玩家時強制換成新玩家內容 */
+if (noteEl.dataset.seat !== String(state.selected) || document.activeElement !== noteEl){
+noteEl.value = p.note || "";
+noteEl.dataset.seat = String(state.selected);
+}
 var chips = $("identityChips").querySelectorAll("button[data-key]");
 for (var i=0;i<chips.length;i++)
 chips[i].setAttribute("aria-pressed", chips[i].dataset.key===p.identity? "true": "false");
