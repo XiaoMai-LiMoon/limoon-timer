@@ -447,6 +447,10 @@ text-decoration:none;text-align:center;
 <span class="field-title">身份猜測</span>
 <button class="mini-btn" id="identityEditBtn" aria-pressed="false">編輯標籤</button>
 </div>
+<div class="addrow" style="margin-bottom:8px">
+<select id="boardSelect" aria-label="選擇版型" style="flex:1;min-height:44px"></select>
+</div>
+<p class="addhint" id="boardHint" style="margin:0 0 8px"></p>
 <div class="chips" id="identityChips"></div>
 <div class="editbar" id="identityEditBar">
 <span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整標籤順序，順序會存在這台裝置。點標籤改文字和顏色，點 × 刪除（預設也能刪）。刪掉的標籤若已套用在玩家身上，會改回未標記，發言紀錄保留。</span>
@@ -600,7 +604,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.5.7 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0 28px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.0 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -615,6 +619,28 @@ var DEFAULT_IDENTITIES = [
 { key:"wolf", label:"狼人", color:"wolf"},
 { key:"neutral", label:"中立", color:"neutral"}
 ];
+var BOARDS = [["標準預女獵白",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["白癡",1,"good"],["平民",4,"good"],["狼人",4,"evil"]]],["騎女獵白",[["騎士",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["白癡",1,"good"],["平民",4,"good"],["狼人",4,"evil"]]],["魔法狼人殺惡靈騎士攝夢人",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["攝夢人",1,"good"],["平民",4,"good"],["狼人",2,"evil"],["狼王",1,"evil"],["惡靈騎士",1,"evil"]]],["白狼王守衛",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["白狼王",1,"evil"]]],["狼王守衛",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼王",1,"evil"],["狼人",3,"evil"]]],["狼王魔術師",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["魔術師",1,"good"],["平民",4,"good"],["狼王",1,"evil"],["狼人",3,"evil"]]],["狼王攝夢人",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["攝夢人",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["狼王",1,"evil"]]],["狼王騎士",[["預言家",1,"good"],["女巫",1,"good"],["守衛",1,"good"],["騎士",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["狼王",1,"evil"]]],["白狼王騎士",[["預言家",1,"good"],["女巫",1,"good"],["守衛",1,"good"],["騎士",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["白狼王",1,"evil"]]],["惡靈騎士",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["惡靈騎士",1,"evil"]]],["狼美人騎士",[["預言家",1,"good"],["女巫",1,"good"],["守衛",1,"good"],["騎士",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["狼美人",1,"evil"]]],["狼美獵騎",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["騎士",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["狼美人",1,"evil"]]],["狼美獵人",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["狼美人",1,"evil"]]],["預女獵守",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",4,"evil"]]],["夢魘攝夢人",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["攝夢人",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["噩夢之影",1,"evil"]]],["夢魘守衛",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["噩夢之影",1,"evil"]]],["夢魘魔術師",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["魔術師",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["噩夢之影",1,"evil"]]],["魔法狼人殺夢魘攝夢人烏鴉",[["預言家",1,"good"],["女巫",1,"good"],["攝夢人",1,"good"],["烏鴉",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["噩夢之影",1,"evil"]]],["蝕時狼妃定序王子",[["預言家",1,"good"],["女巫",1,"good"],["定序王子",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["蝕時狼妃",1,"evil"]]],["時波之亂",[["預言家",1,"good"],["女巫",1,"good"],["守衛",1,"good"],["白晝學者",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["寂夜導師",1,"evil"]]],["烏鴉隱狼",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["烏鴉",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["隱狼",1,"evil"]]],["隱狼野孩子",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["白癡",1,"good"],["平民",3,"good"],["狼人",3,"evil"],["隱狼",1,"evil"],["野孩子",1,"good"]]],["狼王野孩子",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["白癡",1,"good"],["平民",3,"good"],["狼人",3,"evil"],["狼王",1,"evil"],["野孩子",1,"good"]]],["覺醒女巫",[["預言家",1,"good"],["守衛",1,"good"],["覺醒女巫",1,"good"],["獵人",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["覺醒狼王",1,"evil"]]],["暗夜星辰",[["預言家",1,"good"],["守衛",1,"good"],["女巫",1,"good"],["覺醒獵人",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["覺醒狼美人",1,"evil"]]],["月墜光淵",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["覺醒守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["覺醒白狼王",1,"evil"]]],["覺醒騎士",[["預言家",1,"good"],["女巫",1,"good"],["覺醒騎士",1,"good"],["覺醒守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["覺醒狼美人",1,"evil"]]],["猩紅蜂舞",[["預言家",1,"good"],["女巫",1,"good"],["守衛",1,"good"],["蜂之狂獵",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["猩紅狼王",1,"evil"]]],["盜賊丘比特（12人／14張牌）",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["白癡",1,"good"],["平民",5,"good"],["狼人",2,"evil"],["狼王",1,"evil"],["丘比特",1,"third"],["盜賊",1,"third"]]],["獵狼行動",[["獵人",8,"good"],["狼人",4,"evil"]]],["快言快語",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["白癡",1,"good"],["守衛",1,"good"],["平民",3,"good"],["狼人",1,"evil"],["白狼王",1,"evil"],["狼王",1,"evil"],["惡靈騎士",1,"evil"]]],["誤闖天家",[["預言家",1,"good"],["女巫",1,"good"],["白癡",1,"good"],["攝夢人",1,"good"],["騎士",1,"good"],["平民",3,"good"],["狼人",4,"evil"]]],["沪上小師賽定序生推",[["定序王子",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",4,"good"],["狼人",3,"evil"],["狼王",1,"evil"]]],["京城大師賽唯鄰是從",[["預言家",1,"good"],["女巫",1,"good"],["獵人",1,"good"],["守衛",1,"good"],["平民",5,"good"],["狼人",2,"evil"],["狼王",1,"evil"]]]];
+var boardId = ""; /* "" = 自訂標籤；否則為 BOARDS 索引字串 */
+function boardIdentities(){
+if (boardId === "") return null;
+var b = BOARDS[Number(boardId)];
+if (!b) return null;
+var list = [{ key:"none", label:"未標記", color:"none"}];
+b[1].forEach(function(r){
+var color = r[2] === "evil" ? "wolf" : (r[2] === "third" ? "neutral" : (r[0] === "平民" ? "good" : "god"));
+list.push({ key:"board:" + r[0], label: r[0] + (r[1] > 1 ? "×" + r[1] : ""), color:color, role:r[0]});
+});
+return list;
+}
+function findBoardIdentity(key){
+if (key.indexOf("board:") !== 0) return null;
+var role = key.slice(6), found = null;
+BOARDS.forEach(function(b){ b[1].forEach(function(r){
+if (r[0] === role && !found)
+found = { key:key, label:role, color: r[2] === "evil" ? "wolf" : (r[2] === "third" ? "neutral" : (role === "平民" ? "good" : "god"))};
+});});
+return found;
+}
 /* 預設只放使用者指定的詞，不要自行增減；其他詞由玩家自己新增 */
 var DEFAULT_QUICK = ["跳預言家","查殺","金水","銀水","警徽流","自爆","遺言","踩","保"];
 /* 備註快速詞與玩家紀錄快速詞分開，預設只保留使用者指定的四個 */
@@ -689,6 +715,8 @@ seenEvWords[word] = true; evWords.push(word);
 });
 eventQuickWords = evWords;
 }
+if (data && typeof data.boardId === "string" && (data.boardId === "" || BOARDS[Number(data.boardId)]))
+boardId = data.boardId;
 if (data && typeof data.customSeq === "number" && data.customSeq > 0)
 customSeq = Math.floor(data.customSeq);
 if (needCleanup){
@@ -700,7 +728,7 @@ saveSettings(); /* 寫回清理後的清單，之後不再重複清理 */
 function saveSettings(){
 try {
 window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-identities:identities, quickWords:quickWords, eventQuickWords:eventQuickWords, customSeq:customSeq, presetCleanupV1:presetCleanupV1
+identities:identities, boardId:boardId, quickWords:quickWords, eventQuickWords:eventQuickWords, customSeq:customSeq, presetCleanupV1:presetCleanupV1
 }));
 } catch(e){ /* 存不進去不擋使用，修改在本次開啟內有效 */ }
 }
@@ -742,6 +770,8 @@ catch(err){ showError("初始模板打不開，請截圖回報", err);}
 function player(){ return state.players[state.selected-1];}
 function allIdentities(){ return identities;}
 function identityInfo(key){
+var bi = findBoardIdentity(key);
+if (bi) return bi;
 for (var i=0;i<identities.length;i++) if (identities[i].key===key) return identities[i];
 return NONE_FALLBACK; /* 標籤被刪掉時，未標記玩家仍顯示「未標記」 */
 }
@@ -813,27 +843,29 @@ achips[j].setAttribute("aria-pressed", (achips[j].dataset.alive==="1")===p.alive
 function buildIdentityChips(){
 var box = $("identityChips");
 box.innerHTML = "";
-box.classList.toggle("editing", identityEditMode);
-if (!identities.length){
+var boardList = boardIdentities();
+var chipList = boardList || identities;
+box.classList.toggle("editing", identityEditMode && !boardList);
+if (!chipList.length){
 var empty = document.createElement("span");
 empty.className = "chips-empty";
 empty.textContent = "目前沒有身份標籤。按「編輯標籤」裡的「恢復預設」補回，或在下方新增。";
 box.appendChild(empty);
 return;
 }
-identities.forEach(function(idn, idx){
+chipList.forEach(function(idn, idx){
 var b = document.createElement("button");
 b.className = "chip " + idn.color + (editingIdentityKey===idn.key? " being-edited": "");
 b.textContent = idn.label;
 b.dataset.key = idn.key;
 b.setAttribute("aria-pressed", player().identity===idn.key? "true": "false");
-b.setAttribute("aria-label", identityEditMode? "修改身份標籤「" + idn.label + "」": "標記為" + idn.label);
+b.setAttribute("aria-label", (identityEditMode && !boardList)? "修改身份標籤「" + idn.label + "」": "標記為" + idn.label);
 b.addEventListener("click", function(){
-if (identityEditMode){ openIdentityEditor(idn.key); return;}
+if (identityEditMode && !boardList){ openIdentityEditor(idn.key); return;}
 player().identity = idn.key;
 renderSeats(); renderEditor();
 });
-if (!identityEditMode){ box.appendChild(b); return;}
+if (!identityEditMode || boardList){ box.appendChild(b); return;}
 var wrap = document.createElement("span");
 wrap.className = "chipwrap editing-wrap";
 wrap.dataset.key = idn.key;
@@ -851,7 +883,7 @@ prev.addEventListener("click", function(){ moveIdentity(idn.key, -1);});
 var next = document.createElement("button");
 next.className = "move-btn";
 next.textContent = "▶";
-next.disabled = idx===identities.length-1;
+next.disabled = idx===chipList.length-1;
 next.setAttribute("aria-label", "把標籤「" + idn.label + "」往後移");
 next.addEventListener("click", function(){ moveIdentity(idn.key, 1);});
 var del = document.createElement("button");
@@ -2325,6 +2357,35 @@ reader.onerror = function(){ toast("匯入失敗：檔案讀不到，請再試�
 reader.readAsText(file);
 });
 
+/* 版型切換：選版型後身份猜測換成該版型角色；選「自訂標籤」回到自己的標籤 */
+(function initBoardSelect(){
+var sel = $("boardSelect");
+var opt0 = document.createElement("option");
+opt0.value = ""; opt0.textContent = "自訂標籤（好人／神職／狼人／中立…）";
+sel.appendChild(opt0);
+BOARDS.forEach(function(b, i){
+var o = document.createElement("option");
+o.value = String(i);
+o.textContent = "12人・" + b[0];
+sel.appendChild(o);
+});
+sel.value = boardId;
+function updateHint(){
+var hint = $("boardHint");
+if (boardId === ""){ hint.textContent = "選版型後，身份猜測會換成該版型的角色標記。"; return;}
+var b = BOARDS[Number(boardId)];
+hint.textContent = b[0] + "：" + b[1].map(function(r){ return r[0] + (r[1] > 1 ? "×" + r[1] : "");}).join("、");
+}
+updateHint();
+sel.addEventListener("change", function(){
+boardId = sel.value;
+saveSettings();
+updateHint();
+buildIdentityChips();
+renderEditor();
+toast(boardId === "" ? "已切回自訂標籤" : "已切換版型：" + BOARDS[Number(boardId)][0]);
+});
+})();
 buildIdentityChips();
 buildQuickChips();
 buildEventQuickChips();
