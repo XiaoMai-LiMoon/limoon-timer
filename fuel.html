@@ -177,7 +177,7 @@ footer a{color:var(--accent)}
 
 <div class="card">
 <h2>備份匯出／匯入</h2>
-<p class="note">匯出檔案可存到 Google 雲端硬碟，或手動匯入 Google 試算表（檔案 → 匯入 → 上傳 CSV）。還原請用 JSON 備份檔匯入。</p>
+<p class="note">CSV 可匯入 Google 試算表編輯，編輯完下載 CSV 再匯回這裡（合併匯入，重複的會跳過或更新）。JSON 是完整備份還原用，Google 試算表不支援 JSON。</p>
 <div class="btnrow">
 <button id="exportJsonBtn">匯出備份 JSON</button>
 <button id="exportFuelCsvBtn">匯出加油 CSV</button>
@@ -186,11 +186,17 @@ footer a{color:var(--accent)}
 <button id="exportMaintCsvBtn">匯出保養維修 CSV</button>
 <button id="importBtn">匯入備份 JSON</button>
 </div>
+<div class="btnrow">
+<button id="importFuelCsvBtn">匯入加油 CSV</button>
+<button id="importMaintCsvBtn">匯入保養維修 CSV</button>
+</div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+<input type="file" id="importFuelCsvFile" accept=".csv,text/csv" class="hidden">
+<input type="file" id="importMaintCsvFile" accept=".csv,text/csv" class="hidden">
 </div>
 
 <footer>
-<div>LiMoon 油耗與保養維修紀錄 v1.0.1</div>
+<div>LiMoon 油耗與保養維修紀錄 v1.0.2</div>
 <div>© 2026 LiMoon ・ <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener">錯誤回報</a></div>
 </footer>
 </div>
@@ -485,6 +491,136 @@ $('importFile').onchange=function(){
   };
   reader.readAsText(f);
 };
+
+
+/* CSV import: edit in Google Sheets, download CSV, import back (merge) */
+function parseCSV(text){
+  text=String(text||'').replace(/^\ufeff/,'');
+  var first=text.split(/\r\n|\n|\r/)[0]||'';
+  var delim=',',best=-1,cands=[',',';','\t'];
+  for(var c=0;c<cands.length;c++){var cnt=first.split(cands[c]).length-1;if(cnt>best){best=cnt;delim=cands[c];}}
+  var rows=[],row=[],cell='',inQ=false;
+  for(var i=0;i<text.length;i++){
+    var ch=text[i];
+    if(inQ){
+      if(ch==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else inQ=false; }
+      else cell+=ch;
+    }else if(ch==='"'&&cell===''){inQ=true;}
+    else if(ch===delim){row.push(cell);cell='';}
+    else if(ch==='\n'||ch==='\r'){
+      if(ch==='\r'&&text[i+1]==='\n')i++;
+      row.push(cell);cell='';
+      if(row.length>1||row[0].replace(/\s/g,'')!=='')rows.push(row);
+      row=[];
+    }else cell+=ch;
+  }
+  if(cell!==''||row.length){row.push(cell);if(row.length>1||row[0].replace(/\s/g,'')!=='')rows.push(row);}
+  return rows;
+}
+function csvHeaderMap(header){
+  var alias={'車輛':'vehicle','vehicle':'vehicle','日期':'date','date':'date','里程km':'mileage','里程':'mileage','mileage':'mileage',
+    '公升l':'liters','公升':'liters','liters':'liters','金額元':'amount','金額':'amount','amount':'amount',
+    '油品':'fuelType','fueltype':'fuelType','未加滿':'notFull','備註':'note','note':'note',
+    '項目':'item','item':'item','費用元':'cost','費用':'cost','cost':'cost','狀態':'status','status':'status'};
+  var map={};
+  for(var i=0;i<header.length;i++){
+    var h=String(header[i]||'').replace(/^\ufeff/,'').replace(/\s+/g,'').toLowerCase();
+    if(alias[h])map[alias[h]]=i;
+  }
+  return map;
+}
+function csvVal(row,map,key){return map[key]==null?'':String(row[map[key]]==null?'':row[map[key]]).replace(/^\s+|\s+$/g,'');}
+function csvNum(v){var n=parseFloat(String(v||'').replace(/[$,，\s元]/g,''));return isNaN(n)?NaN:n;}
+function csvDate(v){
+  v=String(v||'').replace(/^\s+|\s+$/g,'');
+  var m=v.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
+  m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m)return m[3]+'-'+pad(+m[1])+'-'+pad(+m[2]);
+  return '';
+}
+function ensureVehicle(name,fuelType){
+  name=String(name||'').replace(/^\s+|\s+$/g,'');
+  if(!name)return null;
+  for(var i=0;i<state.vehicles.length;i++)if(state.vehicles[i].name===name)return state.vehicles[i];
+  var v={id:uid(),name:name,plate:'',fuelType:fuelType||''};
+  state.vehicles.push(v);
+  if(!state.currentVehicleId)state.currentVehicleId=v.id;
+  return v;
+}
+function importCsvFile(input,kind){
+  var f=input.files&&input.files[0];input.value='';
+  if(!f)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var rows=parseCSV(reader.result);
+      if(rows.length<2){alert('匯入失敗：CSV 沒有資料列。');return;}
+      var map=csvHeaderMap(rows[0]);
+      var need=kind==='fuel'?['vehicle','date','mileage','liters','amount']:['vehicle','date','item'];
+      for(var n=0;n<need.length;n++)if(map[need[n]]==null){
+        alert('匯入失敗：找不到欄位，請用本程式匯出的 CSV 格式（不要改標題列）。');return;}
+      var added=0,updated=0,skipped=0,bad=0,newVehicles=0;
+      var beforeVehicles=state.vehicles.length;
+      for(var i=1;i<rows.length;i++){
+        var row=rows[i];
+        if(!row.join('').replace(/\s/g,''))continue;
+        var date=csvDate(csvVal(row,map,'date'));
+        var vname=csvVal(row,map,'vehicle');
+        if(!date||!vname){bad++;continue;}
+        if(kind==='fuel'){
+          var mileage=csvNum(csvVal(row,map,'mileage')),liters=csvNum(csvVal(row,map,'liters')),amount=csvNum(csvVal(row,map,'amount'));
+          if(!(mileage>0)||!(liters>0)||!(amount>=0)){bad++;continue;}
+          var fuelType=csvVal(row,map,'fuelType');
+          var v=ensureVehicle(vname,fuelType);
+          if(!fuelType)fuelType=v.fuelType||'其他';
+          var nf=/^(是|true|1|y|yes|未加滿)$/i.test(csvVal(row,map,'notFull'));
+          var note=csvVal(row,map,'note');
+          var found=null;
+          for(var j=0;j<state.fuel.length;j++){var r=state.fuel[j];
+            if(r.vehicleId===v.id&&r.date===date&&num(r.mileage)===mileage&&num(r.liters)===liters){found=r;break;}}
+          if(found){
+            if(num(found.amount)!==amount||found.fuelType!==fuelType||!!found.notFull!==nf||(found.note||'')!==note){
+              found.amount=amount;found.fuelType=fuelType;found.notFull=nf;found.note=note;updated++;
+            }else skipped++;
+          }else{
+            state.fuel.push({id:uid(),vehicleId:v.id,date:date,mileage:mileage,liters:liters,amount:amount,fuelType:fuelType,notFull:nf,note:note});
+            added++;
+          }
+        }else{
+          var item=csvVal(row,map,'item');
+          if(!item){bad++;continue;}
+          var mMileage=csvVal(row,map,'mileage')===''? '':csvNum(csvVal(row,map,'mileage'));
+          var cost=csvVal(row,map,'cost')===''? '':csvNum(csvVal(row,map,'cost'));
+          if((mMileage!==''&&isNaN(mMileage))||(cost!==''&&isNaN(cost))){bad++;continue;}
+          var status=csvVal(row,map,'status');
+          if(['待處理','待零件','已完成'].indexOf(status)<0)status='待處理';
+          var mnote=csvVal(row,map,'note');
+          var mv=ensureVehicle(vname,'');
+          var mfound=null;
+          for(var k=0;k<state.maint.length;k++){var mr=state.maint[k];
+            if(mr.vehicleId===mv.id&&mr.date===date&&mr.item===item&&String(mr.mileage)==String(mMileage)){mfound=mr;break;}}
+          if(mfound){
+            if(String(mfound.cost)!==String(cost)||(mfound.note||'')!==mnote||mfound.status!==status){
+              mfound.cost=cost;mfound.note=mnote;mfound.status=status;updated++;
+            }else skipped++;
+          }else{
+            state.maint.push({id:uid(),vehicleId:mv.id,date:date,status:status,mileage:mMileage,item:item,cost:cost,note:mnote});
+            added++;
+          }
+        }
+      }
+      newVehicles=state.vehicles.length-beforeVehicles;
+      save();resetFuelForm();resetMaintForm();render();
+      alert('CSV 匯入完成：新增 '+added+' 筆、更新 '+updated+' 筆、重複略過 '+skipped+' 筆、格式錯誤略過 '+bad+' 筆'+(newVehicles?'、自動新增車輛 '+newVehicles+' 台':'')+'。');
+    }catch(e){alert('匯入失敗：這不是有效的 CSV 檔。');}
+  };
+  reader.readAsText(f,'utf-8');
+}
+$('importFuelCsvBtn').onclick=function(){$('importFuelCsvFile').click();};
+$('importMaintCsvBtn').onclick=function(){$('importMaintCsvFile').click();};
+$('importFuelCsvFile').onchange=function(){importCsvFile(this,'fuel');};
+$('importMaintCsvFile').onchange=function(){importCsvFile(this,'maint');};
 
 /* render */
 function render(){
