@@ -69,7 +69,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;padding:6px 0}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.0.3 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.0.4 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -304,6 +304,10 @@ function curRoles(){const b=board();if(b.custom){const a=[];Object.keys(S.custom
 function seatCount(){return curRoles().length;}
 function roleCount(r){return curRoles().filter(x=>x===r).length;}
 function seatsOf(r){return Object.keys(S.identity).filter(s=>S.identity[s]===r).map(Number).sort((a,b)=>a-b);}
+function roleDone(r){return seatsOf(r).length>=roleCount(r);}
+function wolvesDone(){return [...new Set(curRoles())].filter(r=>ROLE_META[r].camp==="wolf").every(roleDone);}
+function specialsDone(){return [...new Set(curRoles())].filter(r=>r!=="平民").every(roleDone);}
+function campOf(seat){const role=S.identity[seat];if(role)return ROLE_META[role].camp;return wolvesDone()?"good":null;}
 function aliveSeats(){const a=[];for(let i=1;i<=seatCount();i++)if(S.alive[i]!==false)a.push(i);return a;}
 function nameOf(s){return S.names[s]||"";}
 function seatLabel(s){return s+"號"+(nameOf(s)?" "+nameOf(s):"");}
@@ -675,11 +679,11 @@ function nightStepBody(st){
    h+="<h3>預言家查驗"+(S.act.check?' <span class="ok-t">查 '+S.act.check+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
    h+=targetGrid("check",{disabled:s=>!R.seerSelf&&s===sSeat});
    if(S.act.check){
-     const role=S.identity[S.act.check];
-     if(role){
-       const wolf=ROLE_META[role].camp==="wolf";
+     const camp=campOf(S.act.check);
+     if(camp){
+       const wolf=camp==="wolf";
        h+='<p>查驗結果：'+S.act.check+'號是 <b class="'+(wolf?"bad-t":"ok-t")+'">'+(wolf?"狼人陣營 👎":"好人陣營 👍")+"</b>（法官用手勢告知預言家）</p>";
-     }else h+='<p class="warn-t">'+S.act.check+"號身份尚未登記，登記後才顯示陣營。</p>";
+     }else h+='<p class="warn-t">狼人身份尚未登記完全，登記完才顯示陣營。</p>';
    }
  }
  if(st.type==="confirm"){
@@ -719,7 +723,7 @@ function dawnPreview(){
  if(S.act.save)lines.push("女巫救 "+S.act.knife+"號");
  if(S.act.poison)lines.push("女巫毒 "+S.act.poison+"號");
  if(S.act.charm)lines.push("狼美人魅惑 "+S.act.charm+"號");
- if(S.act.check){const role=S.identity[S.act.check];lines.push("預言家查 "+S.act.check+"號"+(role?"（"+(ROLE_META[role].camp==="wolf"?"狼人陣營":"好人陣營")+"）":"")); }
+ if(S.act.check){const camp=campOf(S.act.check);lines.push("預言家查 "+S.act.check+"號"+(camp?"（"+(camp==="wolf"?"狼人陣營":"好人陣營")+"）":"")); }
  Object.keys(S.act.notes||{}).forEach(k=>{if(S.act.notes[k])lines.push(k+"："+S.act.notes[k]);});
  h+='<div class="log">'+esc(lines.join("\n"))+"</div>";
  h+='<p class="mut">藥水剩餘：解藥 '+(S.potions.save&&!S.act.save?"有":"無")+"、毒藥 "+(S.potions.poison&&!S.act.poison?"有":"無")+"</p>";
@@ -909,7 +913,8 @@ function applyVoteText(kind){
  S.voteResult[kind]=msg;S.msg=msg;speak(msg);render();
 }
 function suggestWinner(){
- if(!Object.keys(S.identity).length)return null;
+ if(!Object.keys(S.identity).length||!specialsDone())return null;
+ inferVillagers();
  return checkWin(S.identity,aliveSeats());
 }
 function nextNight(){pushUndo("進入下一夜");S.night++;S.candidates=[];S.dayTarget=0;S.voteOpen=null;S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};startNight();}
