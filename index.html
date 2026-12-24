@@ -316,6 +316,7 @@
         <div class="grid2">
           <div class="toggle"><span>聲音開關</span><button class="switch on" id="swSound" aria-label="聲音開關"></button></div>
           <div class="toggle"><span>震動</span><button class="switch on" id="swVibrate" aria-label="震動開關"></button></div>
+          <div class="toggle"><span>🗣 語音提醒（剩30秒／10秒）</span><button class="switch on" id="swVoice" aria-label="語音提醒開關"></button></div>
         </div>
         <div class="soundsep"></div>
         <p class="label">最後 30 秒提示音</p>
@@ -327,7 +328,7 @@
           <button data-sound="electronic">🎮 電子音</button>
           <button data-sound="none">🔇 無聲</button>
         </div>
-        <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。</p>
+        <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。語音提醒只在主持人／單機裝置唸「剩下30秒」「剩下10秒」，觀看者不唸，避免多台一起出聲。</p>
         <div class="soundsep"></div>
         <p class="label">時間到聲音</p>
         <div class="soundgrid" id="endSounds">
@@ -344,7 +345,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.6.9 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.0 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -508,7 +509,20 @@ let hostPromptSound=null, hostEndSound=null;
 function effPromptSound(){return (mode==="viewer"&&hostPromptSound)?hostPromptSound:promptSound;}
 function effEndSound(){return (mode==="viewer"&&hostEndSound)?hostEndSound:endSound;}
 function soundLocked(){return mode==="viewer"&&!!hostPromptSound;}
-let warnedFor=null, prevRemainMs=null, prevEndsKey=null; // 最後 30 秒提示：只在自然跨過 30 秒時響一次
+let warnedFor=null, warned10For=null, prevRemainMs=null, prevEndsKey=null;
+let voiceOn=true; try{voiceOn=localStorage.getItem("limoon-timer-voice")!=="0";}catch(e){}
+function speakRemain(sec){
+  if(!voiceOn||!soundOn||document.hidden||mode==="viewer")return; // 只主持人/單機唸
+  try{
+    if(!("speechSynthesis" in window))return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance("剩下"+sec+"秒");
+    u.lang="zh-TW"; u.rate=1.05;
+    const v=speechSynthesis.getVoices().find(v=>/zh[-_]TW/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^zh/i.test(v.lang));
+    if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+} // 最後 30 秒提示：只在自然跨過 30 秒時響一次
 let rosterCache="", viewerRosterCache="", startPickCache="";
 
 function makePlayers(n){return Array.from({length:n},()=>({name:"",out:false,done:false,ext:0,extCount:0}));}
@@ -706,7 +720,13 @@ function render(){
     if(S.running&&!S.finished&&S.total>30&&remain>0&&remain<=30000&&
        prevRemainMs!==null&&prevRemainMs>30000&&prevEndsKey===key&&warnedFor!==key){
       warnedFor=key;
-      if(canAlert)playPrompt();
+      if(canAlert){playPrompt();speakRemain(30);}
+    }
+    // 剩 10 秒語音提醒：總時長大於 10 秒、自然跨過 10 秒時唸一次
+    if(S.running&&!S.finished&&S.total>10&&remain>0&&remain<=10000&&
+       prevRemainMs!==null&&prevRemainMs>10000&&prevEndsKey===key&&warned10For!==key){
+      warned10For=key;
+      if(canAlert)speakRemain(10);
     }
     prevRemainMs=remain;prevEndsKey=key;
     // 結束提示（每個結束時間點只響一次）；輪流模式主持/單機自動換下一位
@@ -754,6 +774,7 @@ function beep(freq,dur,delay){if(soundOn&&!document.hidden)tone(freq,dur,delay,"
 /* 立刻停掉所有聲音與震動：關閉 AudioContext 會一併取消已排程但還沒播完的音，
    之後需要聲音時 tone() 會重新建立。離開房間、房間關閉、切到背景時都呼叫 */
 function stopAllSounds(){
+  try{if("speechSynthesis" in window)speechSynthesis.cancel();}catch(e){}
   try{if(navigator.vibrate)navigator.vibrate(0);}catch(e){}
   if(audioCtx){const ctx=audioCtx;audioCtx=null;try{ctx.close();}catch(e){}}
 }
@@ -829,6 +850,7 @@ function consumeMissedAlerts(){
   const key=S.endsAt||("paused-"+S.remainMs);
   prevRemainMs=remain;prevEndsKey=key;
   if(S.running&&S.total>30&&remain<=30000)warnedFor=key;
+  if(S.running&&S.total>10&&remain<=10000)warned10For=key;
   if(S.running&&!S.finished&&remain<=0){
     alertedFor=key;
     if(S.rot&&mode!=="viewer")advance(true);
@@ -1525,6 +1547,8 @@ $("btnCloseCast").onclick=()=>$("castPanel").classList.add("hidden");
   }
 })();
 $("swSound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",soundOn);if(soundOn)beep(880,.15,0);};
+$("swVoice").classList.toggle("on",voiceOn);
+$("swVoice").onclick=e=>{voiceOn=!voiceOn;e.currentTarget.classList.toggle("on",voiceOn);try{localStorage.setItem("limoon-timer-voice",voiceOn?"1":"0");}catch(err){}if(voiceOn)speakRemain(30);else try{speechSynthesis.cancel();}catch(err){}};
 $("swVibrate").onclick=e=>{vibrateOn=!vibrateOn;e.currentTarget.classList.toggle("on",vibrateOn);if(vibrateOn&&navigator.vibrate)navigator.vibrate(80);};
 $("promptSounds").addEventListener("click",e=>{
   const b=e.target.closest("button[data-sound]");if(!b)return;
