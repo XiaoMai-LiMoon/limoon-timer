@@ -279,6 +279,14 @@
             <button id="btnOutNext">目前出局，換下一位</button>
             <button id="btnRestartRound">↺ 整輪重來</button>
           </div>
+          <button class="wide" id="btnOutAll" style="margin-top:8px">一次全部出局</button>
+          <div class="confirmbox hidden" id="outAllConfirm">
+            <p>確定全部玩家一次出局？<br>全部號碼都會標記出局，計時停止；之後點號碼可以逐一恢復，或按「新遊戲」清除。</p>
+            <div class="grid2">
+              <button class="danger" id="btnOutAllYes">確定全部出局</button>
+              <button id="btnOutAllCancel">取消</button>
+            </div>
+          </div>
           <button class="wide" id="btnNewGame" style="margin-top:8px">🆕 新遊戲（清除加時標記）</button>
           <div class="confirmbox hidden" id="newGameConfirm">
             <p>確定開始新遊戲？<br>全部加時標記、出局與已發言都會清除，回到開頭重新開始。</p>
@@ -348,7 +356,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.3 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.4 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -1295,6 +1303,15 @@ $("btnOutNext").onclick=()=>{
   syncSpeakerFromCur();hostChanged();
 };
 $("btnRestartRound").onclick=()=>restartRound(false);
+/* 一次全部出局：先跳頁面內確認避免誤觸；確認後全員標記出局、停計時，hostChanged 同步觀看端 */
+$("btnOutAll").onclick=()=>{$("outAllConfirm").classList.remove("hidden");};
+$("btnOutAllCancel").onclick=()=>{$("outAllConfirm").classList.add("hidden");};
+$("btnOutAllYes").onclick=()=>{
+  $("outAllConfirm").classList.add("hidden");
+  S.players.forEach(p=>{p.out=true;});
+  S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;
+  syncSpeakerFromCur();hostChanged();
+};
 /* 新遊戲：唯一在遊戲中清除加時標記的入口，先跳頁面內確認，避免誤觸 */
 $("btnNewGame").onclick=()=>{$("newGameConfirm").classList.remove("hidden");};
 $("btnNewGameCancel").onclick=()=>{$("newGameConfirm").classList.add("hidden");};
