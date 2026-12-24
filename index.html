@@ -266,11 +266,6 @@
               <button id="cntPlus" aria-label="增加人數">＋</button>
             </div>
           </div>
-          <p class="label" style="margin-top:10px">發言方向（隨時可切換，下一位照這個方向）</p>
-          <div class="seg" style="margin-bottom:0" aria-label="發言方向">
-            <button id="btnDirFwd">➡ 順序發言</button>
-            <button id="btnDirRev">⬅ 逆序發言</button>
-          </div>
           <p class="hint">預設看開頭號碼：單數號碼順序（號碼往上），雙數號碼逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
           <div class="roster" id="roster"></div>
           <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是整場遊戲累計延長的秒數（下一輪保留繼續累加，按「新遊戲」才清除）。</p>
@@ -347,7 +342,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.10 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.11 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -693,8 +688,6 @@ function render(){
     $("cntVal").textContent=playerCount+" 人";
     $("cntMinus").disabled=playerCount<=PLAYER_COUNT_MIN;
     $("cntPlus").disabled=playerCount>=PLAYER_COUNT_MAX;
-    $("btnDirFwd").classList.toggle("sel",S.dir>0);
-    $("btnDirRev").classList.toggle("sel",S.dir<0);
     $("dirToggleBox").classList.toggle("hidden",!S.rot);
     $("btnDirToggle").textContent=S.dir<0?"⬅ 目前逆序發言，點我切換順序":"➡ 目前順序發言，點我切換逆序";
     $("durVal").textContent=S.duration+" 秒";
@@ -1314,8 +1307,6 @@ function setDir(d){
   hostChanged();
 }
 function toggleDir(){setDir(-S.dir);}
-$("btnDirFwd").onclick=()=>setDir(1);
-$("btnDirRev").onclick=()=>setDir(-1);
 $("btnDirToggle").onclick=toggleDir;
 $("fsDirBtn").onclick=toggleDir;
 
