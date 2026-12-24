@@ -214,7 +214,6 @@
         </div>
         <div class="grid3" style="margin-top:8px">
           <button id="btnAdd30">＋30 秒</button>
-          <button id="btnAdd60">＋60 秒</button>
           <button id="btnReset">↺ 重置這位</button>
           <button id="btnPrev">⬅ 上一位</button>
           <button id="btnNext">下一位 ➜</button>
@@ -348,7 +347,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.8 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.9 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -572,7 +571,7 @@ function findFirst(from){
 }
 function doneCount(){return S.players.filter(p=>p.done).length;}
 function aliveCount(){return S.players.filter(p=>!p.out).length;}
-/* 延長標記：按 +30/+60 秒時記在目前發言者身上（累計秒數與次數），
+/* 延長標記：按 +30 秒時記在目前發言者身上（累計秒數與次數），
    整場遊戲保留、跨輪繼續累加；只有按「新遊戲」確認清除，或離開後重建房間才清除 */
 function currentExtPlayer(){
   const i=S.rot?S.cur:S.speakerNo-1;
@@ -1352,7 +1351,6 @@ function addSeconds(sec){
   hostChanged();
 }
 $("btnAdd30").onclick=()=>addSeconds(30);
-$("btnAdd60").onclick=()=>addSeconds(60);
 $("fsAdd30").onclick=()=>addSeconds(30);
 $("btnReset").onclick=()=>{
   if(S.finished){restartRound(false);return;}
