@@ -65,6 +65,7 @@ footer a{color:var(--accent)}
 <div class="tabs">
 <button id="tabFuel" aria-selected="true">加油紀錄</button>
 <button id="tabMaint" aria-selected="false">保養維修</button>
+<button id="tabStats" aria-selected="false">統計</button>
 <button id="tabSettings" aria-selected="false">設定</button>
 </div>
 </div>
@@ -84,17 +85,6 @@ footer a{color:var(--accent)}
 <label>切換車輛
 <select id="vehicleSelect"></select></label>
 </div>
-</div>
-
-<div class="card" id="statsCard">
-<h2>統計（目前車輛）</h2>
-<div class="stats">
-<div class="stat"><b id="avgKml">—</b><span>平均油耗 km/L</span></div>
-<div class="stat"><b id="avgCost">—</b><span>每公里成本 元</span></div>
-<div class="stat"><b id="monthCost">—</b><span>本月油錢 元</span></div>
-</div>
-<div id="trend" style="margin-top:12px"></div>
-<p class="note">油耗從第二次加滿開始算；未加滿的公升會累計到下次加滿一起算。</p>
 </div>
 
 <div class="card">
@@ -128,13 +118,6 @@ footer a{color:var(--accent)}
 </section>
 
 <section id="maintPage" class="hidden">
-<div class="card">
-<h2>統計</h2>
-<div class="stats">
-<div class="stat"><b id="pendingCount">0</b><span>待處理保養維修</span></div>
-</div>
-<div id="itemStats" style="margin-top:10px"></div>
-</div>
 <div class="card">
 <h2 id="maintFormTitle">新增保養維修紀錄</h2>
 <label>車輛
@@ -171,6 +154,38 @@ footer a{color:var(--accent)}
 </div>
 </section>
 
+<section id="statsPage" class="hidden">
+<div class="card">
+<h2>目前車輛</h2>
+<div id="statsNoVehicle"><p>還沒有車輛。先到「設定」新增第一台車。</p>
+<button class="primary" id="gotoSettingsBtn2" style="width:100%">前往設定新增車輛</button></div>
+<div id="statsHasVehicle" class="hidden">
+<label>切換車輛
+<select id="vehicleSelect3"></select></label>
+</div>
+</div>
+<div class="card" id="statsCard">
+<h2>加油統計（目前車輛）</h2>
+<div class="stats">
+<div class="stat"><b id="avgKml">—</b><span>平均油耗 km/L</span></div>
+<div class="stat"><b id="avgCost">—</b><span>每公里成本 元</span></div>
+<div class="stat"><b id="monthCost">—</b><span>本月油錢 元</span></div>
+</div>
+<div class="stats" style="margin-top:10px"><div class="stat"><b id="totalFuelCost">—</b><span>加油總花費 元</span></div><div class="stat"><b id="fuelCount">0</b><span>加油次數</span></div></div>
+<div id="trend" style="margin-top:12px"></div>
+<p class="note">油耗從第二次加滿開始算；未加滿的公升會累計到下次加滿一起算。</p>
+</div>
+
+<div class="card">
+<h2>保養維修統計</h2>
+<div class="stats">
+<div class="stat"><b id="pendingCount">0</b><span>待處理保養維修</span></div>
+</div>
+<div class="stats" style="margin-top:10px"><div class="stat"><b id="totalMaintCost">—</b><span>保養總花費 元</span></div><div class="stat"><b id="maintCount">0</b><span>保養次數</span></div></div>
+<div id="itemStats" style="margin-top:10px"></div>
+</div>
+</section>
+
 <section id="settingsPage" class="hidden">
 <div class="card">
 <h2>車輛管理</h2>
@@ -201,7 +216,7 @@ footer a{color:var(--accent)}
 </section>
 
 <footer>
-<div>LiMoon 油耗與保養維修紀錄 v1.0.4</div>
+<div>LiMoon 油耗與保養維修紀錄 v1.0.5</div>
 <div>© 2026 LiMoon ・ <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener">錯誤回報</a></div>
 </footer>
 </div>
@@ -285,16 +300,20 @@ function currentVehicle(){
 function showTab(page){
   $('fuelPage').className=page==='fuel'?'':'hidden';
   $('maintPage').className=page==='maint'?'':'hidden';
+  $('statsPage').className=page==='stats'?'':'hidden';
   $('settingsPage').className=page==='settings'?'':'hidden';
   $('tabFuel').setAttribute('aria-selected',page==='fuel'?'true':'false');
   $('tabMaint').setAttribute('aria-selected',page==='maint'?'true':'false');
+  $('tabStats').setAttribute('aria-selected',page==='stats'?'true':'false');
   $('tabSettings').setAttribute('aria-selected',page==='settings'?'true':'false');
   window.scrollTo(0,0);
 }
 $('tabFuel').onclick=function(){showTab('fuel');};
 $('tabMaint').onclick=function(){showTab('maint');};
+$('tabStats').onclick=function(){showTab('stats');};
 $('tabSettings').onclick=function(){showTab('settings');};
 $('gotoSettingsBtn').onclick=function(){showTab('settings');};
+$('gotoSettingsBtn2').onclick=function(){showTab('settings');};
 
 /* vehicles */
 function openVehicle(v){
@@ -336,6 +355,7 @@ $('deleteVehicleBtn').onclick=function(){
 };
 $('vehicleSelect').onchange=function(){state.currentVehicleId=this.value;save();render();};
 $('vehicleSelect2').onchange=function(){state.currentVehicleId=this.value;save();render();};
+$('vehicleSelect3').onchange=function(){state.currentVehicleId=this.value;save();render();};
 
 /* fuel calc: full-to-full segments */
 function fuelOf(vid){
@@ -661,6 +681,9 @@ function render(){
   }
   if(v){sel.value=v.id;state.currentVehicleId=v.id;}
   var sel2=$('vehicleSelect2');sel2.innerHTML=sel.innerHTML;if(v)sel2.value=v.id;
+  var sel3=$('vehicleSelect3');sel3.innerHTML=sel.innerHTML;if(v)sel3.value=v.id;
+  $('statsNoVehicle').className=v?'hidden':'';
+  $('statsHasVehicle').className=v?'':'hidden';
   var msel=$('mVehicle'),prevM=msel.value;msel.innerHTML='';
   if(!state.vehicles.length){var mo=document.createElement('option');mo.value='';mo.textContent='請先新增車輛';msel.appendChild(mo);}
   for(var mi=0;mi<state.vehicles.length;mi++){
@@ -681,6 +704,10 @@ function render(){
   var now=new Date(),ym=now.getFullYear()+'-'+pad(now.getMonth()+1),month=0;
   if(v){var fl=fuelOf(v.id);for(var k=0;k<fl.length;k++)if(fl[k].date.indexOf(ym)===0)month+=num(fl[k].amount);}
   $('monthCost').textContent=month?fmt(month,0):'—';
+  var totalFuel=0,fuelN=0;
+  if(v){var fl2=fuelOf(v.id);fuelN=fl2.length;for(var fk=0;fk<fl2.length;fk++)totalFuel+=num(fl2[fk].amount);}
+  $('totalFuelCost').textContent=fuelN?fmt(totalFuel,0):'—';
+  $('fuelCount').textContent=fuelN;
 
   var trend=$('trend');
   if(segs.length){
@@ -720,6 +747,10 @@ function render(){
     itemCount[state.maint[m].item]=(itemCount[state.maint[m].item]||0)+1;
   }
   $('pendingCount').textContent=pending;
+  var totalMaint=0;
+  for(var mc=0;mc<state.maint.length;mc++)totalMaint+=num(state.maint[mc].cost);
+  $('totalMaintCost').textContent=state.maint.length?fmt(totalMaint,0):'—';
+  $('maintCount').textContent=state.maint.length;
   var eq=Object.keys(itemCount).sort(function(a,b){return itemCount[b]-itemCount[a];}).slice(0,5);
   $('itemStats').innerHTML=eq.length?'<span class="note">常做項目：</span>'+eq.map(function(e){return '<span class="badge">'+esc(e)+' ×'+itemCount[e]+'</span>';}).join(' '):'';
 
