@@ -19,9 +19,13 @@ button:focus,input:focus,textarea:focus,select:focus{outline:3px solid var(--acc
 .wrap{max-width:760px;margin:0 auto;padding:0 14px 40px}
 .topbar{position:sticky;top:0;z-index:20;background:var(--night);color:var(--night-ink);margin:0 -14px;padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:12px;padding-left:14px;padding-right:14px}
 .topbar h1{margin:0;font-size:1.35rem}
-.tabs{display:flex;gap:8px;margin-top:10px}
-.tabs button{flex:1;background:transparent;color:var(--night-ink);border-color:rgba(245,238,218,.35)}
-.tabs button[aria-selected="true"]{background:#e8b84b;color:#241a02;border-color:#e8b84b}
+.home-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.home-grid button{min-height:150px;font-size:1.55rem;border-radius:18px;padding:18px 10px;line-height:1.35}
+.home-grid .ico{display:block;font-size:2.4rem;margin-bottom:8px}
+.home-fuel{background:#e8b84b;color:#241a02;border-color:#e8b84b}
+.home-maint{background:var(--accent);color:#fff;border-color:var(--accent)}
+.backbar{margin-top:14px}
+.backbar button{min-height:52px;font-size:1.1rem;padding:10px 20px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
 .card h2{margin:0 0 10px;font-size:1.15rem}
 .note{color:var(--muted);font-size:.95rem}
@@ -62,19 +66,22 @@ footer a{color:var(--accent)}
 <div class="wrap">
 <div class="topbar">
 <h1>⛽ 油耗與保養維修紀錄</h1>
-<div class="tabs">
-<button id="tabFuel" aria-selected="true">加油紀錄</button>
-<button id="tabMaint" aria-selected="false">保養維修</button>
-<button id="tabStats" aria-selected="false">統計</button>
-<button id="tabSettings" aria-selected="false">設定</button>
-</div>
 </div>
 
+<section id="homePage">
+<div class="home-grid">
+<button id="homeFuel" class="home-fuel"><span class="ico">⛽</span>加油紀錄</button>
+<button id="homeMaint" class="home-maint"><span class="ico">🔧</span>保養維修</button>
+<button id="homeStats"><span class="ico">📊</span>統計</button>
+<button id="homeSettings"><span class="ico">⚙️</span>設定</button>
+</div>
 <div class="card">
 <p class="note" style="margin:0">資料存在這台裝置的瀏覽器裡，換手機或清快取會不見。請定期到「設定」匯出備份檔案保存（可手動匯入 Google 試算表）。</p>
 </div>
+</section>
 
-<section id="fuelPage">
+<section id="fuelPage" class="hidden">
+<div class="backbar"><button class="backHome">← 返回主頁</button></div>
 <div class="card">
 <h2>目前車輛</h2>
 <div id="noVehicle">
@@ -118,6 +125,7 @@ footer a{color:var(--accent)}
 </section>
 
 <section id="maintPage" class="hidden">
+<div class="backbar"><button class="backHome">← 返回主頁</button></div>
 <div class="card">
 <h2 id="maintFormTitle">新增保養維修紀錄</h2>
 <label>車輛
@@ -155,6 +163,7 @@ footer a{color:var(--accent)}
 </section>
 
 <section id="statsPage" class="hidden">
+<div class="backbar"><button class="backHome">← 返回主頁</button></div>
 <div class="card">
 <h2>目前車輛</h2>
 <div id="statsNoVehicle"><p>還沒有車輛。先到「設定」新增第一台車。</p>
@@ -187,6 +196,7 @@ footer a{color:var(--accent)}
 </section>
 
 <section id="settingsPage" class="hidden">
+<div class="backbar"><button class="backHome">← 返回主頁</button></div>
 <div class="card">
 <h2>車輛管理</h2>
 <div id="settingsNoVehicle">
@@ -216,7 +226,7 @@ footer a{color:var(--accent)}
 </section>
 
 <footer>
-<div>LiMoon 油耗與保養維修紀錄 v1.0.5</div>
+<div>LiMoon 油耗與保養維修紀錄 v1.0.6</div>
 <div>© 2026 LiMoon ・ <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener">錯誤回報</a></div>
 </footer>
 </div>
@@ -298,20 +308,19 @@ function currentVehicle(){
 
 /* tabs */
 function showTab(page){
+  $('homePage').className=page==='home'?'':'hidden';
   $('fuelPage').className=page==='fuel'?'':'hidden';
   $('maintPage').className=page==='maint'?'':'hidden';
   $('statsPage').className=page==='stats'?'':'hidden';
   $('settingsPage').className=page==='settings'?'':'hidden';
-  $('tabFuel').setAttribute('aria-selected',page==='fuel'?'true':'false');
-  $('tabMaint').setAttribute('aria-selected',page==='maint'?'true':'false');
-  $('tabStats').setAttribute('aria-selected',page==='stats'?'true':'false');
-  $('tabSettings').setAttribute('aria-selected',page==='settings'?'true':'false');
   window.scrollTo(0,0);
 }
-$('tabFuel').onclick=function(){showTab('fuel');};
-$('tabMaint').onclick=function(){showTab('maint');};
-$('tabStats').onclick=function(){showTab('stats');};
-$('tabSettings').onclick=function(){showTab('settings');};
+$('homeFuel').onclick=function(){showTab('fuel');};
+$('homeMaint').onclick=function(){showTab('maint');};
+$('homeStats').onclick=function(){showTab('stats');};
+$('homeSettings').onclick=function(){showTab('settings');};
+var backBtns=document.querySelectorAll('.backHome');
+for(var bi=0;bi<backBtns.length;bi++) backBtns[bi].onclick=function(){showTab('home');};
 $('gotoSettingsBtn').onclick=function(){showTab('settings');};
 $('gotoSettingsBtn2').onclick=function(){showTab('settings');};
 
