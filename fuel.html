@@ -227,7 +227,7 @@ footer a{color:var(--accent)}
 </section>
 
 <footer>
-<div>LiMoon 油耗與保養維修紀錄 v1.0.7</div>
+<div>LiMoon 油耗與保養維修紀錄 v1.0.8</div>
 <div>© 2026 LiMoon ・ <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener">錯誤回報</a></div>
 </footer>
 </div>
@@ -324,38 +324,23 @@ $('homeStats').onclick=function(){showTab('stats');};
 $('homeSettings').onclick=function(){showTab('settings');};
 var backBtns=document.querySelectorAll('.backHome');
 for(var bi=0;bi<backBtns.length;bi++) backBtns[bi].onclick=function(){showTab('home');};
-/* 手撥回主頁：子頁由左往右滑（左緣滑動門檻較低，一般橫滑門檻較高） */
+/* 手撥回主頁：子頁向右滑 dx>60, dy<80 */
 (function(){
-  var sx=0,sy=0,st=0,tracking=false;
-  function blocked(el){
-    while(el&&el!==document.body){
-      var tag=(el.tagName||'').toLowerCase();
-      if(tag==='input'||tag==='textarea'||tag==='select')return true;
-      if(el.className&&String(el.className).indexOf('modal')>=0&&String(el.className).indexOf('open')>=0)return true;
-      if(el.scrollWidth>el.clientWidth+4){
-        var ox='';
-        try{ox=window.getComputedStyle(el).overflowX;}catch(e){}
-        if(ox==='auto'||ox==='scroll')return true;
-      }
-      el=el.parentNode;
-    }
-    return false;
-  }
+  var sx=0,sy=0,tracking=false;
   document.addEventListener('touchstart',function(e){
     tracking=false;
     if(currentPage==='home'||e.touches.length!==1)return;
+    var t=e.target,tag=(t&&t.tagName||'').toLowerCase();
+    if(tag==='input'||tag==='textarea'||tag==='select')return;
     if(document.querySelector('.modal.open'))return;
-    if(blocked(e.target))return;
-    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();tracking=true;
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;tracking=true;
   },{passive:true});
   document.addEventListener('touchend',function(e){
     if(!tracking)return;tracking=false;
     if(currentPage==='home'||!e.changedTouches.length)return;
     var dx=e.changedTouches[0].clientX-sx;
     var dy=e.changedTouches[0].clientY-sy;
-    var need=sx<=44?60:90;
-    if(Date.now()-st>800)return;
-    if(dx>=need&&Math.abs(dy)<=60&&dx>Math.abs(dy)*1.8)showTab('home');
+    if(dx>60&&Math.abs(dy)<80)showTab('home');
   },{passive:true});
   document.addEventListener('touchcancel',function(){tracking=false;},{passive:true});
 })();
