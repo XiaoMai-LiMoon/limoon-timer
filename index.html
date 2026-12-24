@@ -275,10 +275,6 @@
           <p class="hint">預設看開頭號碼：單數號碼順序（號碼往上），雙數號碼逆序（號碼往下），繞一圈回來。手動切換後以你選的為準；重新選開頭號碼會回到預設。</p>
           <div class="roster" id="roster"></div>
           <p class="hint">點上面的號碼可以標記出局（不再輪到），再點一次恢復。✓ 是已發言，⏱+秒數 是整場遊戲累計延長的秒數（下一輪保留繼續累加，按「新遊戲」才清除）。</p>
-          <div class="grid2" style="margin-top:8px">
-            <button id="btnOutNext">目前出局，換下一位</button>
-            <button id="btnRestartRound">↺ 整輪重來</button>
-          </div>
           <button class="wide" id="btnOutAll" style="margin-top:8px">一次全部出局</button>
           <button class="wide" id="btnNewGame" style="margin-top:8px">🆕 新遊戲（清除加時標記）</button>
           <div class="confirmbox hidden" id="newGameConfirm">
@@ -349,7 +345,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.6 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.7 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -1286,16 +1282,6 @@ $("roster").addEventListener("click",e=>{
   }
   syncSpeakerFromCur();hostChanged();
 });
-$("btnOutNext").onclick=()=>{
-  const p=S.players[S.cur];if(!p||S.finished)return;
-  const wasRunning=S.running;
-  p.out=true;
-  const nx=findNext(S.cur);
-  if(nx<0){S.finished=true;S.running=false;S.endsAt=null;S.remainMs=0;}
-  else{S.cur=nx;resetTimerForCurrent(wasRunning);}
-  syncSpeakerFromCur();hostChanged();
-};
-$("btnRestartRound").onclick=()=>restartRound(false);
 /* 一次全部出局：按下直接執行，不跳確認；全員標記出局、停計時，hostChanged 同步觀看端 */
 $("btnOutAll").onclick=()=>{
   S.players.forEach(p=>{p.out=true;});
