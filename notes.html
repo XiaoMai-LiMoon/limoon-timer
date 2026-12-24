@@ -604,7 +604,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.1 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.2 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1084,10 +1084,8 @@ start = Math.max(0, Math.min(start, cur.length));
 end = Math.max(start, Math.min(end, cur.length));
 var before = cur.slice(0, start);
 var after = cur.slice(end);
-var preSep = before && !/[\s，。、；：！？,.!?;:（(「『【]$/.test(before)? "，": "";
-var postSep = after && !/^[\s，。、；：！？,.!?;:)）」』】]/.test(after)? "，": "";
-ta.value = before + preSep + word + postSep + after;
-var caret = before.length + preSep.length + word.length;
+ta.value = before + word + after;
+var caret = before.length + word.length;
 ta.focus();
 ta.setSelectionRange(caret, caret);
 rememberCaret(ta);
