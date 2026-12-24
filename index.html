@@ -214,6 +214,7 @@
         </div>
         <div class="grid3" style="margin-top:8px">
           <button id="btnAdd30">＋30 秒</button>
+          <button id="btnRandomStartMain">🎲 隨機發言</button>
           <button id="btnReset">↺ 重置這位</button>
           <button id="btnPrev">⬅ 上一位</button>
           <button id="btnNext">下一位 ➜</button>
@@ -222,7 +223,6 @@
         <div id="startPickBox">
           <p class="label">從幾號開始發言（點號碼立刻由這位開始新一輪，出局的不能選）</p>
           <div class="roster" id="startPick"></div>
-          <button class="wide" id="btnRandomStartMain" style="margin-top:8px">🎲 隨機一位開始</button>
         </div>
       </div>
 
@@ -347,7 +347,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.9 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.10 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -703,7 +703,7 @@ function render(){
     $("btnStartPause").textContent=startPauseLabel(remain);
     $("setupSummary").textContent="⚙ 模式與時間（"+(S.rot?"輪流":"單人")+" · "+S.duration+" 秒）";
     $("rotSummary").textContent="🔄 輪流設定（"+playerCount+" 人 · 第 "+startAt+" 位開始 · "+(S.dir<0?"逆序":"順序")+"）";
-    $("startPickBox").classList.toggle("hidden",!S.rot);
+    $("startPickBox").classList.toggle("hidden",!S.rot);$("btnRandomStartMain").classList.toggle("hidden",!S.rot);
     if(S.rot){
       const pickHtml=S.players.map((pl,i)=>{
         const cls="chip"+(i+1===startAt&&!pl.out?" start":"")+(pl.out?" out":"");
