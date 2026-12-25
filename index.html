@@ -342,7 +342,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.12 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.13 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -353,6 +353,7 @@
   <div class="fs-clock" id="fsClock">1:30</div>
   <div class="fs-bar"><i id="fsBarFill" style="width:100%"></i></div>
   <div class="fs-state" id="fsState"></div>
+  <button id="fsVoiceUnlock" class="hidden" style="background:#f5b301;color:#111;font-size:clamp(18px,4vmin,30px);font-weight:800;padding:16px 28px;border-radius:16px;margin-top:2vmin">🔊 開啟電視語音（按遙控器確認鍵）</button>
   <div class="fs-controls" id="fsControls">
     <button class="primary" id="fsStartPause">▶ 開始</button>
     <button id="fsAdd30">＋30 秒</button>
@@ -511,25 +512,36 @@ let warnedFor=null, warned10For=null, prevRemainMs=null, prevEndsKey=null;
 let voiceOn=true; try{voiceOn=localStorage.getItem("limoon-timer-voice")!=="0";}catch(e){}
 function effVoiceOn(){return (mode==="viewer"&&hostVoiceOn!==null)?hostVoiceOn:voiceOn;}
 /* 有電視/投影大螢幕在觀看時，語音改由電視唸，主持人手機不重複唸，避免兩台一起出聲 */
+let voiceUnlocked=false; // 電視端：語音真的解鎖出聲過才算
 function displayPresent(){
   if(mode!=="host")return false;
   const now=Date.now();
-  for(const v of viewers.values())if(v&&v.display&&now-v.t<=16000)return true;
+  for(const v of viewers.values())if(v&&v.display&&v.voice&&now-v.t<=16000)return true;
   return false;
+}
+function fallbackBeeps(sec){ // 語音唸不出來時的備援嗶聲：30秒兩聲、10秒三聲
+  try{const n=sec===10?3:2;for(let i=0;i<n;i++)tone(1174,.18,i*.28,"sine",.28);}catch(e){}
 }
 function speakRemain(sec){
   if(!effVoiceOn()||!soundOn||document.hidden)return;
   if(mode==="viewer"&&!IS_DISPLAY)return; // 一般觀看者不唸；投影/電視模式要唸
-  if(mode==="host"&&displayPresent())return; // 電視會唸，主持人不重複
+  if(mode==="host"&&displayPresent())return; // 電視已確認會唸，主持人才不重複；電視沒解鎖時主持人照唸
+  const fallback=()=>{if(IS_DISPLAY)fallbackBeeps(sec);};
   try{
-    if(!("speechSynthesis" in window))return;
-    speechSynthesis.cancel();
+    if(!("speechSynthesis" in window)){fallback();return;}
+    const voices=speechSynthesis.getVoices();
+    const v=voices.find(v=>/zh[-_]TW/i.test(v.lang))||voices.find(v=>/^zh/i.test(v.lang));
+    if(IS_DISPLAY&&!v){fallback();return;} // 電視沒中文語音引擎：直接嗶聲備援
+    speechSynthesis.resume();
     const u=new SpeechSynthesisUtterance("剩下"+sec+"秒");
-    u.lang="zh-TW"; u.rate=1.05;
-    const v=speechSynthesis.getVoices().find(v=>/zh[-_]TW/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^zh/i.test(v.lang));
+    u.lang="zh-TW"; u.rate=1.05; u.volume=1;
     if(v)u.voice=v;
+    let started=false;
+    u.onstart=()=>{started=true;voiceUnlocked=true;};
+    u.onerror=()=>{if(!started)fallback();};
     speechSynthesis.speak(u);
-  }catch(e){}
+    setTimeout(()=>{if(!started&&!speechSynthesis.speaking)fallback();},900);
+  }catch(e){fallback();}
 } // 最後 30 秒提示：只在自然跨過 30 秒時響一次
 let rosterCache="", viewerRosterCache="", startPickCache="";
 
@@ -1062,7 +1074,7 @@ function startMqtt(){
     }
     if(topic===topicPresence()&&mode==="host"){
       let isNew=false;
-      try{const p=JSON.parse(payload);if(p.id){isNew=!viewers.has(p.id);viewers.set(p.id,{t:Date.now(),display:!!p.display});}}catch(e){}
+      try{const p=JSON.parse(payload);if(p.id){isNew=!viewers.has(p.id);viewers.set(p.id,{t:Date.now(),display:!!p.display,voice:!!p.voice});}}catch(e){}
       updateViewerCount();
       // 有人加入（或定期）就回送目前狀態，不依賴 retained 訊息
       if(isNew||Date.now()-lastPresenceReplyAt>3000){lastPresenceReplyAt=Date.now();publishState();}
@@ -1081,7 +1093,7 @@ function startMqtt(){
   mqtt.connect();
 }
 function sendPresence(){
-  if(mqtt&&mode==="viewer")mqtt.publish(topicPresence(),JSON.stringify({id:mqtt.clientId,t:Date.now(),display:IS_DISPLAY}),false);
+  if(mqtt&&mode==="viewer")mqtt.publish(topicPresence(),JSON.stringify({id:mqtt.clientId,t:Date.now(),display:IS_DISPLAY,voice:IS_DISPLAY&&voiceUnlocked}),false);
 }
 function updateViewerCount(){
   const now=Date.now();
@@ -1586,21 +1598,38 @@ render();
 /* 電視瀏覽器常擋自動語音：先載入語音清單，遙控器/點擊第一次操作時解鎖並確認出聲 */
 try{if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}}catch(e){}
 if(IS_DISPLAY){
+  const btn=$("fsVoiceUnlock");
+  btn.classList.remove("hidden");
+  setTimeout(()=>{try{btn.focus();}catch(e){}},800);
+  let unlocking=false;
   const unlockVoice=()=>{
-    document.removeEventListener("pointerdown",unlockVoice);
-    document.removeEventListener("keydown",unlockVoice);
+    if(unlocking||voiceUnlocked)return; unlocking=true;
+    try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();}catch(e){}
+    beep(880,.15,0);
+    const done=ok=>{
+      unlocking=false;
+      if(ok){voiceUnlocked=true;btn.classList.add("hidden");sendPresence();}
+      else{btn.textContent="🔊 電視語音未開啟，再按一次確認鍵（嗶聲提醒已備援）";try{btn.focus();}catch(e){}}
+    };
     try{
-      if(!("speechSynthesis" in window)||!effVoiceOn())return;
+      if(!("speechSynthesis" in window)){done(false);return;}
+      const voices=speechSynthesis.getVoices();
+      const v=voices.find(v=>/zh[-_]TW/i.test(v.lang))||voices.find(v=>/^zh/i.test(v.lang));
+      if(!v){done(false);return;}
       speechSynthesis.resume();
       const u=new SpeechSynthesisUtterance("語音提醒已開啟");
-      u.lang="zh-TW";u.rate=1.05;
-      const v=speechSynthesis.getVoices().find(v=>/zh[-_]TW/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^zh/i.test(v.lang));
-      if(v)u.voice=v;
+      u.lang="zh-TW";u.rate=1.05;u.volume=1;u.voice=v;
+      let started=false;
+      u.onstart=()=>{started=true;done(true);};
+      u.onerror=()=>{if(!started)done(false);};
       speechSynthesis.speak(u);
-    }catch(e){}
+      setTimeout(()=>{if(!started)done(speechSynthesis.speaking);},1200);
+    }catch(e){done(false);}
   };
-  document.addEventListener("pointerdown",unlockVoice);
-  document.addEventListener("keydown",unlockVoice);
+  btn.onclick=unlockVoice;
+  document.addEventListener("keydown",e=>{
+    if(!voiceUnlocked&&(e.key==="Enter"||e.key===" "||e.key==="MediaPlayPause")){e.preventDefault();unlockVoice();}
+  });
 }
 </script>
 </body>
