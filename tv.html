@@ -26,10 +26,11 @@
   <p>建議把這一頁加入電視瀏覽器書籤，下次直接開書籤就好。</p>
   <p id="status">連線中…</p>
   <div class="row">
+    <button id="btnHome" class="ghost">← 回主頁面</button>
     <button id="btnFs">⛶ 全螢幕</button>
     <button id="btnNew" class="ghost">換一組代碼</button>
   </div>
-  <div class="ver">© 2026 LiMoon · 發言計時器 v1.7.16</div>
+  <div class="ver">© 2026 LiMoon · 發言計時器 v1.7.18</div>
 <script>
 "use strict";
 /* ============ 極簡 MQTT 3.1.1 over WebSocket 用戶端（QoS 0） ============ */
@@ -159,6 +160,7 @@ const mqtt=new MultiMQTT(BROKERS,(topic,payload)=>{
 });
 mqtt.onConnect=()=>mqtt.subscribe("limoon/talktimer/v1/tv/"+code);
 mqtt.connect();
+document.getElementById("btnHome").onclick=()=>{location.href="./";};
 document.getElementById("btnFs").onclick=()=>{
   if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();
 };
