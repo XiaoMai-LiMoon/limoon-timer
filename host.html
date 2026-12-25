@@ -104,6 +104,18 @@ h2{font-size:23px}button{border-radius:14px}
 .listrow:last-child{border-bottom:0}.listrow .arr{margin-left:auto;color:#7e93b8}
 .secttl{color:#38d6f5;font-size:20px;margin:4px 0 8px}
 
+/* v2.3.0 Wolfking flow: sticky bottom bar, autoplay countdown, stacked sections */
+.startbig{width:100%;margin:10px 0 2px;background:#38c8f0;color:#04222e;font-size:19px;padding:16px;border-radius:14px}
+.boardnum{color:#38d6f5;font-weight:900;margin-right:6px}
+.countdown{font-size:30px;font-weight:900;color:#38d6f5;font-variant-numeric:tabular-nums;line-height:1}
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(5,11,24,.96);border-top:1px solid #1c3a5e;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.bottombar .inner{max-width:480px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.bottombar .cur{flex:1;min-width:0;font-size:13px;color:#9db4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bottombar button{margin:0;padding:11px 14px;font-size:15px;border-radius:11px;flex:0 0 auto}
+.bottombar .nx{background:#38c8f0;color:#04222e}
+.stepsec{scroll-margin-top:64px}
+.stepsec.cur{border-color:#38d6f5}
+body.hasbottom .wrap{padding-bottom:96px}
 /* v2.2.1 compact phone scale */
 body{font-size:15px;line-height:1.4}
 .wrap{max-width:480px;padding:6px 8px 28px}
@@ -150,7 +162,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.2.1 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.0 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -530,6 +542,7 @@ function render(){
  const ub=$("undoBtn");
  if(ub){ub.classList.toggle("hidden",S.mode==="player");ub.disabled=!undoStack.length;
   ub.textContent="↩"+(undoStack.length?" "+undoStack.length:"");}
+ document.body.classList.toggle("hasbottom",S.mode!=="player"&&!showHome&&S.phase==="night");
  if(S.mode==="player")return renderPlayer();
  if(showHome){renderHome();save();return;}
  if(S.phase==="setup")renderSetup();
@@ -577,9 +590,9 @@ function renderHome(){
 function renderSetup(){
  const b=board(),roles=curRoles();
  let h='<div class="card"><h2>選擇板子</h2><div class="boardgrid">';
- BOARDS.forEach(x=>{
+ BOARDS.forEach((x,bi)=>{
    const n=x.custom?Object.values(S.customRoles).reduce((a,c)=>a+c,0):boardRoles(x).length;
-   h+='<button class="board'+(S.boardId===x.id?" sel":"")+'" onclick="pickBoard(\''+x.id+'\')">'+esc(x.name)+'<small>'+n+' 人局</small></button>';
+   h+='<button class="board'+(S.boardId===x.id?" sel":"")+'" onclick="pickBoard(\''+x.id+'\')"><span class="boardnum">'+(bi+1)+'</span>'+esc(x.name)+'<small>'+n+' 人局</small></button>';
  });
  WAIT_BOARDS.forEach(n=>{h+='<button class="board" disabled>'+esc(n)+'<small>待法官確認，尚未開放</small></button>';});
  h+="</div>";
@@ -601,16 +614,16 @@ function renderSetup(){
  h+='<p class="mut">備註：'+esc(b.note)+"</p>";
  h+='<button class="sec" onclick="openRules()">🌙 夜晚規則設定</button>';
  h+="</div>";
- h+='<div class="card"><h2>玩家姓名（選填）</h2><p class="mut">玩家掃 QR 入座後姓名自動同步；斷線可手改。</p><div class="names">';
+ h+='<details class="card"><summary>玩家姓名（選填）</summary><p class="mut">玩家掃 QR 入座後姓名自動同步；不填也可直接開局，斷線可手改。</p><div class="names">';
  for(let i=1;i<=seatCount();i++)h+='<label><b>'+i+'號</b><input value="'+esc(nameOf(i))+'" onchange="setName('+i+',this.value)" placeholder="（選填）"></label>';
  h+="</div>";
  const seenNames={},dupNames=[];
  Object.values(S.names).forEach(n=>{if(n&&seenNames[n])dupNames.push(n);seenNames[n]=1;});
  if(dupNames.length)h+='<p class="warn-t">⚠️ 有重複姓名：'+esc(dupNames.join("、"))+'。玩家入座時重複名字會自動加 (2)、(3) 區分；舊房間殘留可按下方清空。</p>';
- h+='<button class="danger" onclick="clearSeats()">🧹 清空全部座位（姓名與投票）</button></div>';
+ h+='<button class="danger" onclick="clearSeats()">🧹 清空全部座位（姓名與投票）</button></details>';
  if(S.room)h+=voteRoomCard();
- h+='<div class="card"><div class="row"><button class="sec" onclick="createRoom()">'+(S.room?"重新建房（清空座位）":"建立投票房間（QR）")+'</button>'
-   +'<button class="good" onclick="startGame()">▶ 開新一局 · '+esc(b.name)+"</button></div>"
+ h+='<div class="card"><button class="startbig" onclick="startGame()">開始第 1 夜 · '+esc(b.name)+'</button>'
+   +'<div class="row"><button class="sec" onclick="createRoom()">'+(S.room?"重新建房（清空座位）":"建立投票房間（QR）")+'</button></div>'
    +'<p class="mut">實體牌先發好。開局後進第 1 夜，法官跟著口令逐角色登記號碼。</p></div>';
  $("app").innerHTML=h;
  if(S.room)drawQR();
@@ -694,20 +707,32 @@ function buildSteps(){
  return steps;
 }
 function speakStep(){const st=buildSteps()[S.step];if(st)speak(st.say);}
-let autoTimer=null;
+let autoTimer=null,autoLeft=0;
+function fmtClock(sec){return String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");}
 function autoPlay(){
- stopAuto();S.autoVoice=true;render();
+ stopAuto();S.autoVoice=true;
  const tick=()=>{
    const steps=buildSteps(),st=steps[S.step];
    if(!st||st.type==="dawn"){stopAuto();render();return;}
    speak(st.say);
-   const wait=st.type==="wolves"?30000:15000;
-   autoTimer=setTimeout(()=>{if(S.step<steps.length-1){S.step++;render();tick();}},wait);
+   autoLeft=st.type==="wolves"?90:15; /* 神職15秒 狼人刀人1分30秒 已出局照讀 */
+   keepScroll=true;render();
+   autoTimer=setInterval(()=>{
+     autoLeft--;
+     const el=$("autoCount");if(el)el.textContent=fmtClock(Math.max(0,autoLeft));
+     const el2=$("autoCount2");if(el2)el2.textContent=fmtClock(Math.max(0,autoLeft));
+     if(autoLeft<=0){
+       clearInterval(autoTimer);autoTimer=null;
+       if(S.step<steps.length-1){S.step++;keepScroll=true;render();tick();}
+       else{stopAuto();render();}
+     }
+   },1000);
  };
  tick();
 }
-function stopAuto(){S.autoVoice=false;if(autoTimer)clearTimeout(autoTimer);autoTimer=null;if(window.speechSynthesis)speechSynthesis.cancel();}
+function stopAuto(){S.autoVoice=false;autoLeft=0;if(autoTimer)clearInterval(autoTimer);autoTimer=null;if(window.speechSynthesis)speechSynthesis.cancel();}
 function stepNav(d){
+ if(S.autoVoice)stopAuto();
  const steps=buildSteps();
  const ns=Math.max(0,Math.min(steps.length-1,S.step+d));
  if(ns!==S.step)pushUndo("夜晚口令切換");
@@ -723,10 +748,10 @@ function renderNight(){
  h+='<div class="meta"><span>'+esc(board().name)+'</span><span class="pilltag">常見公開板</span><span>· 第 '+S.night+' 夜 · <b>'+(S.step+1)+" / "+steps.length+'</b></span><span class="sp"></span><button class="sec" style="margin:0;padding:10px 16px" onclick="speakStep()">🔊 再讀</button></div>';
  h+='<div class="cmd">'+esc(st.title)+"</div>";
  h+='<div class="playbox"><div>按此自動播放本夜全部口令<br>（神職 15 秒 · 狼人刀人 1 分 30 秒；已出局，照讀口令）</div><span class="sp"></span>'
-   +(S.autoVoice?'<button onclick="stopAuto();render()">⏹ 停止</button>':'<button onclick="autoPlay()">▶ 播放口令</button>')+"</div>";
+   +(S.autoVoice?'<span class="countdown" id="autoCount">'+fmtClock(autoLeft)+'</span><button onclick="stopAuto();render()">⏹ 停止</button>':'<button onclick="autoPlay()">▶ 播放口令</button>')+"</div>";
  h+='<p class="cmdsub">'+esc(st.say)+"。</p>";
  h+='<div class="navrow"><button class="sec" '+(S.step===0?"disabled":"")+' onclick="stepNav(-1)">◀ 上一項</button>'
-   +'<button class="sec" onclick="scrollToId(\'inputSection\')">⬇ 去輸入</button></div>';
+   +'<button class="sec" onclick="scrollToId(\'stepSec'+S.step+'\')">⬇ 去輸入</button></div>';
  if(st.type==="dawn")h+='<button class="nextbig" onclick="applyDawn()">🌅 天亮結算，進入白天</button>';
  else h+='<button class="nextbig" onclick="stepNav(1)">下一項口令'+(steps[S.step+1]?" · "+esc(steps[S.step+1].title.replace("請睜眼","").replace("請閉眼","")):"")+"</button>";
  h+="</div>";
@@ -735,7 +760,16 @@ function renderNight(){
    +(S.sheriff?'<span class="pill">警長 <b>'+S.sheriff+"號</b></span>":"")+"</div>";
  h+='<details class="card"><summary>板子備註</summary><p class="mut">'+esc(board().note)+"</p></details>";
  h+='<div class="card"><h2 style="color:#38d6f5">身份登記</h2><p class="mut">第 '+S.night+' 夜跟住叫醒次序逐個登記</p><p class="warn-t">'+esc(identitySummary())+"</p></div>";
- h+='<div class="card" id="inputSection">'+nightStepBody(st)+"</div>";
+ steps.forEach((x,i)=>{
+   h+='<div class="card stepsec'+(i===S.step?" cur":"")+'" id="stepSec'+i+'"><h2 style="color:#38d6f5">'+esc(x.title)+'</h2>'+nightStepBody(x)+"</div>";
+ });
+ const nxt=steps[S.step+1];
+ h+='<div class="bottombar"><div class="inner"><span class="cur">'+esc(st.title)+' · '+(S.step+1)+"/"+steps.length+(S.autoVoice?' · <span id="autoCount2">'+fmtClock(autoLeft)+"</span>":"")+'</span>'
+   +'<button class="sec" onclick="speakStep()">▶ 口令</button>'
+   +(st.type==="dawn"?'<button class="nx" onclick="applyDawn()">🌅 天亮結算</button>'
+     :'<button class="nx" onclick="stepNav(1)">下一項'+(nxt?" · "+esc(nxt.title.replace("請睜眼","").replace("請閉眼","")):"")+' ▶</button>')
+   +"</div></div>";
+ document.body.classList.add("hasbottom");
  $("app").innerHTML=h;
 }
 function targetGrid(key,opts){
@@ -750,7 +784,7 @@ function nightStepBody(st){
  const R=S.rules;let h="";
  if(st.type==="close"){
    h+="<h2>全體閉眼</h2><p class='mut'>確認所有玩家閉眼後，按下一項開始逐角色口令。法官在每個角色睜眼時登記他的號碼。</p>";
-   h+=namesCard();
+   h+='<details><summary>玩家姓名（選填）</summary>'+namesCard()+'</details>';
  }
  if(st.type==="guard"){
    h+=regGridIdx("守衛");
