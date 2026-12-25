@@ -58,18 +58,52 @@ footer{text-align:center;color:#7e93b8;font-size:14px;padding:18px}
 details{margin:8px 0}summary{cursor:pointer;font-weight:700;padding:6px 0}
 .stepdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#33415e;margin:2px}
 .stepdot.on{background:#57b6ff}
+
+/* v2.1 Wolfking-style layout */
+body{background:#050b18;font-size:17px}
+.wrap{max-width:720px;padding:8px 10px 40px}
+.topbar{background:#050b18;border:0;padding:8px 2px;gap:7px;flex-wrap:nowrap}
+.logo{font-size:20px;white-space:nowrap}.badge{color:#38d6f5;border-color:#1e5f7a;background:#0a1a2e;padding:7px 13px;font-size:17px}
+.topbar button{width:52px;height:52px;padding:0;font-size:21px;border-radius:14px;flex:0 0 auto}
+#undoBtn{width:auto;padding:0 12px;font-size:17px}
+#conn{border:1px solid #1c3a5e;border-radius:14px;padding:9px 14px;background:#081426;color:#c6d6f2}
+.card{background:#081426;border:1px solid #1c3a5e;border-radius:22px;padding:18px 16px;margin:14px 0}
+.cmd{font-size:38px;text-align:left;margin:12px 0 6px;letter-spacing:1px}
+.cmdsub{text-align:left;font-size:24px;font-weight:800;line-height:1.5;color:#fff;margin:14px 0}
+.prog{height:6px;background:#12263f}.prog i{background:linear-gradient(90deg,#38d6f5,#57b6ff)}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#9db4d8;font-size:16px}
+.meta .pilltag{border:1px solid #2c4a85;border-radius:999px;padding:2px 10px;font-size:14px}
+.meta b{color:#38d6f5;font-size:19px}
+.playbox{border:1px solid #1e5f7a;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;color:#38d6f5;font-size:18px;line-height:1.55}
+.playbox button{flex:0 0 auto;background:#38c8f0;color:#04222e;font-size:20px;padding:16px 20px;border-radius:14px;margin:0}
+.navrow{display:flex;gap:10px;margin:12px 0}.navrow button{flex:1;margin:0;padding:16px 8px;font-size:19px;border-radius:14px}
+.nextbig{width:100%;margin:2px 0;background:#38c8f0;color:#04222e;font-size:21px;padding:18px;border-radius:14px}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.pill{border:1px solid #2c4a85;border-radius:999px;padding:10px 18px;background:#081426;font-size:17px}
+.pill b{font-size:19px}
+details.card summary{color:#38d6f5;font-size:19px}
+.grid6{grid-template-columns:repeat(6,1fr);gap:8px}
+.seatbtn{padding:16px 2px;font-size:21px;border-radius:14px;background:#0a1830}
+.seatbtn small{font-size:13px}
+.regsec{border:1px dashed #2c4a85;border-radius:18px;padding:14px;margin:14px 0}
+.regsec h3{margin:0 0 4px;font-size:20px}
+.actsec{border:1px solid #1c3a5e;border-radius:18px;padding:14px;margin:14px 0;background:#0a1830}
+.actsec h3{margin:0 0 10px;font-size:21px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#38d6f5;margin-right:8px}
+h2{font-size:23px}button{border-radius:14px}
+@media(max-width:560px){.logo span{display:none}.cmd{font-size:34px}.cmdsub{font-size:22px}.playbox{font-size:16px}.topbar button{width:46px;height:46px}#undoBtn{font-size:15px;padding:0 8px}}
 </style></head><body><div class="wrap">
 <div class="topbar">
  <div class="logo">🐺 LiMoon <span>狼人殺 MC</span></div>
  <div class="badge hidden" id="roomBadge"></div><div class="sp"></div>
- <button class="sec" id="undoBtn" onclick="undoStep()" title="倒退上一步（法官記錯時用）">↩ 倒退上一步</button>
- <button class="sec" id="shotBtn" title="覆盤截圖下載">📷 覆盤</button>
- <button class="sec" id="voiceBtn" title="語音口令開關">🔊 語音</button>
- <button class="sec" id="menuBtn">☰ 選單</button>
+ <button class="sec" id="undoBtn" onclick="undoStep()" title="倒退上一步（法官記錯時用）">↩</button>
+ <button class="sec" id="shotBtn" title="覆盤截圖下載">📷</button>
+ <button class="sec" id="voiceBtn" title="語音口令開關">🔊</button>
+ <button class="sec" id="menuBtn">☰</button>
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.0.4 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.1.0 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -410,10 +444,11 @@ function seatGrid(opts){
 // 動態產生登記函式（中文角色名不能直接當函式名，改用索引）
 function regGridIdx(role){
  const need=roleCount(role),got=seatsOf(role),idx=ALL_ROLES.indexOf(role);
- let h='<h3>身份登記 · '+role+' <span class="'+(got.length===need?"ok-t":"warn-t")+'">已登記 '+got.length+" / "+need+"</span></h3>";
- h+='<p class="mut">法官點號碼登記誰是'+role+'，再點一次取消。已被登記其他身份的號碼不能選。</p>';
+ const col=ROLE_META[role].camp==="wolf"?"#ff7b8a":"#2ee6c8";
+ let h='<div class="regsec"><h3><span style="color:'+col+'">'+role+(need>1?" ×"+need:"")+'</span> <span class="mut">'+(got.length===need?"已登記 "+got.join("、")+"號":"未登記（"+got.length+" / "+need+"）")+"</span></h3>";
+ h+='<p class="mut">佢睜眼嗰陣，先撳佢嘅座位登記身份，再輸入下面嘅行動。</p>';
  h+=seatGrid({selected:got,onClick:"toggleRegIdx_"+idx,disabled:s=>!!S.identity[s]&&S.identity[s]!==role});
- return h;
+ return h+"</div>";
 }
 ALL_ROLES.forEach((r,i)=>{window["toggleRegIdx_"+i]=s=>toggleReg(r,s);});
 function toggleReg(role,seat){
@@ -421,7 +456,7 @@ function toggleReg(role,seat){
  pushUndo("登記身分 "+seat+"號"+role);
  if(S.identity[seat]===role)delete S.identity[seat];
  else S.identity[seat]=role;
- inferVillagers();save();render();
+ inferVillagers();save();keepScroll=true;render();
 }
 function inferVillagers(){
  // 其餘未登記且平民名額吻合時自動推定（只在其他角色都登記完時）
@@ -438,19 +473,23 @@ function identitySummary(){
  return parts.join("｜")||"尚未登記";
 }
 /* ---------- 設定頁 ---------- */
+let keepScroll=false;
+function scrollToId(id){const el=$(id);if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-70,behavior:"smooth"});}
 function render(){
+ const _y=window.scrollY;
  $("roomBadge").classList.toggle("hidden",!S.room);
  $("roomBadge").textContent=S.room?("房 "+S.room):"";
- $("voiceBtn").textContent=S.voice?"🔊 語音":"🔇 語音";
+ $("voiceBtn").textContent=S.voice?"🔊":"🔇";
  const ub=$("undoBtn");
  if(ub){ub.classList.toggle("hidden",S.mode==="player");ub.disabled=!undoStack.length;
-  ub.textContent="↩ 倒退上一步"+(undoStack.length?"（"+undoStack.length+"）":"");}
+  ub.textContent="↩"+(undoStack.length?" "+undoStack.length:"");}
  if(S.mode==="player")return renderPlayer();
  if(S.phase==="setup")renderSetup();
  else if(S.phase==="night")renderNight();
  else if(S.phase==="day")renderDay();
  else if(S.phase==="recap")renderRecap();
  save();publish();
+ if(keepScroll)window.scrollTo(0,_y);keepScroll=false;
 }
 function renderSetup(){
  const b=board(),roles=curRoles();
@@ -590,28 +629,30 @@ function stepNav(d){
  const ns=Math.max(0,Math.min(steps.length-1,S.step+d));
  if(ns!==S.step)pushUndo("夜晚口令切換");
  S.step=ns;
- render();speakStep();
+ render();speakStep();scrollToId("cmdCard");
 }
 function actBtn(label,sel,fn){return '<button class="'+(sel?"on":"sec")+'" onclick="'+fn+'">'+label+"</button>";}
 function renderNight(){
  const steps=buildSteps(),st=steps[S.step]||steps[0];
  const aliveN=aliveSeats().length;
- let h='<div class="card"><div class="mut">'+esc(board().name)+' · 第 '+S.night+' 夜 · '+(S.step+1)+" / "+steps.length+"</div>";
+ let h='<div class="card" id="cmdCard">';
  h+='<div class="prog"><i style="width:'+Math.round((S.step+1)/steps.length*100)+'%"></i></div>';
+ h+='<div class="meta"><span>'+esc(board().name)+'</span><span class="pilltag">常見公開板</span><span>· 第 '+S.night+' 夜 · <b>'+(S.step+1)+" / "+steps.length+'</b></span><span class="sp"></span><button class="sec" style="margin:0;padding:10px 16px" onclick="speakStep()">🔊 再讀</button></div>';
  h+='<div class="cmd">'+esc(st.title)+"</div>";
- h+='<p class="cmdsub">'+esc(st.say)+"</p>";
- h+='<div class="row"><button class="sec" onclick="speakStep()">🔁 再讀口令</button>'
-   +(S.autoVoice?'<button class="danger" onclick="stopAuto();render()">⏹ 停止自動口令</button>'
-                :'<button class="sec" onclick="autoPlay()">▶ 自動播放全部口令</button>')+"</div>";
- h+='<p class="mut">存活 '+aliveN+" / "+seatCount()+'　解藥 '+(S.potions.save?"<b class=ok-t>有</b>":"已用")+'　毒藥 '+(S.potions.poison?"<b class=ok-t>有</b>":"已用")
-   +(S.sheriff?'　警長 '+S.sheriff+"號":"")+"</p>";
- h+='<details><summary>板子備註</summary><p class="mut">'+esc(board().note)+"</p></details>";
- h+='<p class="mut">身份登記進度：'+esc(identitySummary())+"</p></div>";
- h+='<div class="card">'+nightStepBody(st)+"</div>";
- h+='<div class="row"><button class="sec" '+(S.step===0?"disabled":"")+' onclick="stepNav(-1)">◀ 上一項</button>';
- if(st.type==="dawn")h+='<button class="good" onclick="applyDawn()">🌅 天亮結算，進入白天</button>';
- else h+='<button onclick="stepNav(1)">下一項'+(steps[S.step+1]?" · "+esc(steps[S.step+1].title.replace("請睜眼","").replace("請閉眼","")):"")+" ▶</button>";
+ h+='<div class="playbox"><div>按此自動播放本夜全部口令<br>（神職 15 秒 · 狼人刀人 1 分 30 秒；已出局，照讀口令）</div><span class="sp"></span>'
+   +(S.autoVoice?'<button onclick="stopAuto();render()">⏹ 停止</button>':'<button onclick="autoPlay()">▶ 播放口令</button>')+"</div>";
+ h+='<p class="cmdsub">'+esc(st.say)+"。</p>";
+ h+='<div class="navrow"><button class="sec" '+(S.step===0?"disabled":"")+' onclick="stepNav(-1)">◀ 上一項</button>'
+   +'<button class="sec" onclick="scrollToId(\'inputSection\')">⬇ 去輸入</button></div>';
+ if(st.type==="dawn")h+='<button class="nextbig" onclick="applyDawn()">🌅 天亮結算，進入白天</button>';
+ else h+='<button class="nextbig" onclick="stepNav(1)">下一項口令'+(steps[S.step+1]?" · "+esc(steps[S.step+1].title.replace("請睜眼","").replace("請閉眼","")):"")+"</button>";
  h+="</div>";
+ h+='<div class="pills"><span class="pill">存活 <b>'+aliveN+" / "+seatCount()+'</b></span>'
+   +'<span class="pill">解藥 <b>'+(S.potions.save?"仲有":"已用")+'</b>　毒藥 <b>'+(S.potions.poison?"仲有":"已用")+"</b></span>"
+   +(S.sheriff?'<span class="pill">警長 <b>'+S.sheriff+"號</b></span>":"")+"</div>";
+ h+='<details class="card"><summary>板子備註</summary><p class="mut">'+esc(board().note)+"</p></details>";
+ h+='<div class="card"><h2 style="color:#38d6f5">身份登記</h2><p class="mut">第 '+S.night+' 夜跟住叫醒次序逐個登記</p><p class="warn-t">'+esc(identitySummary())+"</p></div>";
+ h+='<div class="card" id="inputSection">'+nightStepBody(st)+"</div>";
  $("app").innerHTML=h;
 }
 function targetGrid(key,opts){
@@ -619,9 +660,9 @@ function targetGrid(key,opts){
  return seatGrid({selected:S.act[key]?[S.act[key]]:[],onClick:"setAct_"+key,
    disabled:s=>S.alive[s]===false||(opts.disabled&&opts.disabled(s))});
 }
-["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{pushUndo("夜晚行動 "+k+" "+s+"號");S.act[k]=S.act[k]===s?0:s;if(k==="check")S.act.checkResult="";save();render();};});
-function clearAct(key){pushUndo("夜晚行動清除 "+key);S.act[key]=0;render();}
-function toggleSave(){pushUndo("女巫解藥");S.act.save=!S.act.save;render();}
+["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{pushUndo("夜晚行動 "+k+" "+s+"號");S.act[k]=S.act[k]===s?0:s;if(k==="check")S.act.checkResult="";save();keepScroll=true;render();};});
+function clearAct(key){pushUndo("夜晚行動清除 "+key);S.act[key]=0;keepScroll=true;render();}
+function toggleSave(){pushUndo("女巫解藥");S.act.save=!S.act.save;keepScroll=true;render();}
 function nightStepBody(st){
  const R=S.rules;let h="";
  if(st.type==="close"){
@@ -630,7 +671,7 @@ function nightStepBody(st){
  }
  if(st.type==="guard"){
    h+=regGridIdx("守衛");
-   h+="<h3>守衛守護"+(S.act.guard?' <span class="ok-t">守 '+S.act.guard+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
+   h+="<div class=\"actsec\"><h3><span class=\"dot\"></span>守衛守護"+(S.act.guard?' <span class="ok-t">守 '+S.act.guard+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
    const gSeat=seatsOf("守衛")[0];
    h+=targetGrid("guard",{disabled:s=>{
      if(!R.guardSelf&&s===gSeat)return true;
@@ -639,10 +680,11 @@ function nightStepBody(st){
    }});
    h+=actBtn("空守",S.act.guard===0,"clearAct('guard')");
    if(!R.guardRepeat&&S.lastGuard)h+='<p class="mut">上一晚守了 '+S.lastGuard+"號，規則不可連守同一人。</p>";
+   h+="</div>";
  }
  if(st.type==="wolves"){
    st.wolves.forEach(r=>{h+=regGridIdx(r);});
-   h+="<h3>狼人刀"+(S.act.knife?' <span class="bad-t">刀 '+S.act.knife+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
+   h+="<div class=\"actsec\"><h3><span class=\"dot\"></span>狼人刀"+(S.act.knife?' <span class="bad-t">刀 '+S.act.knife+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
    h+='<p class="mut">點刀口號碼，再點一次取消。'+(R.wolfEmptyKnife?"空刀按「空刀」。":"規則不允許空刀。")+(R.wolfSelfKnife?"":"規則不允許自刀。")+"</p>";
    const wolfSeats=[];st.wolves.forEach(r=>wolfSeats.push(...seatsOf(r)));
    h+=targetGrid("knife",{disabled:s=>!R.wolfSelfKnife&&wolfSeats.includes(s)});
@@ -653,6 +695,7 @@ function nightStepBody(st){
      h+=targetGrid("charm",{disabled:s=>s===bSeat||s===S.lastCharm});
      h+='<p class="mut">不可魅惑自己、不可連續兩晚同一人。狼美人出局時被魅惑者殉情。</p>';
    }
+   h+="</div>";
  }
  if(st.type==="witch"){
    h+=regGridIdx("女巫");
@@ -676,7 +719,7 @@ function nightStepBody(st){
  if(st.type==="seer"){
    h+=regGridIdx("預言家");
    const sSeat=seatsOf("預言家")[0];
-   h+="<h3>預言家查驗"+(S.act.check?' <span class="ok-t">查 '+S.act.check+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
+   h+="<div class=\"actsec\"><h3><span class=\"dot\"></span>預言家查驗"+(S.act.check?' <span class="ok-t">查 '+S.act.check+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
    h+=targetGrid("check",{disabled:s=>!R.seerSelf&&s===sSeat});
    if(S.act.check){
      const camp=campOf(S.act.check);
@@ -685,6 +728,7 @@ function nightStepBody(st){
        h+='<p>查驗結果：'+S.act.check+'號是 <b class="'+(wolf?"bad-t":"ok-t")+'">'+(wolf?"狼人陣營 👎":"好人陣營 👍")+"</b>（法官用手勢告知預言家）</p>";
      }else h+='<p class="warn-t">狼人身份尚未登記完全，登記完才顯示陣營。</p>';
    }
+   h+="</div>";
  }
  if(st.type==="confirm"){
    h+=regGridIdx(st.role);
