@@ -185,8 +185,10 @@ display:none;
 background:var(--surface);border:1px solid var(--line);border-radius:16px;
 padding:10px;box-shadow:var(--shadow);touch-action:pan-y;
 }
-.editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.editor h2{margin:0;font-size:1.08rem}
+.playerbar{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 4px;flex-wrap:wrap}
+.playerbar h2{margin:0;font-size:1rem;white-space:nowrap}
+.playerbar .pb-label{font-size:.82rem;font-weight:800;color:var(--muted);white-space:nowrap}
+.playerbar .chip{padding:2px 10px;font-size:.85rem;min-height:26px}
 .editor .sub{
 margin:0;background:var(--accent-soft);color:var(--accent-ink);
 font-size:.85rem;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap;
@@ -433,22 +435,18 @@ text-decoration:none;text-align:center;
 
 <div class="layout">
 <section aria-label="座位">
-<div class="seats" id="seats"></div>
-</section>
-
-<section class="editor" aria-label="玩家紀錄">
-<div class="editor-head">
+<div class="playerbar">
 <h2 id="editorTitle">1 號玩家</h2>
-<p class="sub" id="editorSub">備註</p>
-</div>
-
-<div class="field">
-<label>狀態</label>
+<span class="pb-label">狀態</span>
 <div class="chips" id="aliveChips">
 <button class="chip alive" data-alive="1" aria-pressed="true">存活</button>
 <button class="chip out" data-alive="0" aria-pressed="false">出局</button>
 </div>
 </div>
+<div class="seats" id="seats"></div>
+</section>
+
+<section class="editor" aria-label="玩家紀錄">
 
 <div class="field">
 <div class="field-head">
@@ -630,7 +628,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.6 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.7 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -901,7 +899,6 @@ box.appendChild(b);
 function renderEditor(){
 var p = player();
 $("editorTitle").textContent = displayName(state.selected) + "玩家";
-$("editorSub").textContent = "備註";
 $("noteLabel").textContent = "備註紀錄";
 var noteEl = $("noteInput");
 /* 同一位玩家打字中不重設，避免游標亂掉；切換玩家時強制換成新玩家內容 */
