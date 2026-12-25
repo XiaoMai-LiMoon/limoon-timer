@@ -92,9 +92,20 @@ details.card summary{color:#38d6f5;font-size:19px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#38d6f5;margin-right:8px}
 h2{font-size:23px}button{border-radius:14px}
 @media(max-width:560px){.logo span{display:none}.cmd{font-size:34px}.cmdsub{font-size:22px}.playbox{font-size:16px}.topbar button{width:46px;height:46px}#undoBtn{font-size:15px;padding:0 8px}}
+
+/* home */
+.profile{display:flex;gap:16px;align-items:center}
+.avatar{width:76px;height:76px;border-radius:50%;background:linear-gradient(145deg,#123a5e,#38c8f0);display:flex;align-items:center;justify-content:center;font-size:42px;flex:0 0 auto;border:2px solid #38d6f5}
+.profile h2{margin:0;font-size:26px}.profile input{margin:6px 0 0;padding:8px 10px;font-size:16px}
+.bigchoice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.bigchoice button{margin:0;padding:30px 10px;font-size:26px;border-radius:20px}
+.bigchoice small{display:block;font-size:15px;font-weight:400;margin-top:6px;opacity:.85}
+.listrow{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:17px 6px;background:transparent;border:0;border-bottom:1px solid #1c3a5e;color:#e8eef7;text-align:left;font-size:19px;border-radius:0}
+.listrow:last-child{border-bottom:0}.listrow .arr{margin-left:auto;color:#7e93b8}
+.secttl{color:#38d6f5;font-size:20px;margin:4px 0 8px}
 </style></head><body><div class="wrap">
 <div class="topbar">
- <div class="logo">🐺 LiMoon <span>狼人殺 MC</span></div>
+ <div class="logo" style="cursor:pointer" title="回首頁" onclick="if(S.mode!=='player'){showHome=true;render();window.scrollTo(0,0);}">🐺 LiMoon <span>狼人殺 MC</span></div>
  <div class="badge hidden" id="roomBadge"></div><div class="sp"></div>
  <button class="sec" id="undoBtn" onclick="undoStep()" title="倒退上一步（法官記錯時用）">↩</button>
  <button class="sec" id="shotBtn" title="覆盤截圖下載">📷</button>
@@ -103,7 +114,7 @@ h2{font-size:23px}button{border-radius:14px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.1.0 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.2.0 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -446,7 +457,7 @@ function regGridIdx(role){
  const need=roleCount(role),got=seatsOf(role),idx=ALL_ROLES.indexOf(role);
  const col=ROLE_META[role].camp==="wolf"?"#ff7b8a":"#2ee6c8";
  let h='<div class="regsec"><h3><span style="color:'+col+'">'+role+(need>1?" ×"+need:"")+'</span> <span class="mut">'+(got.length===need?"已登記 "+got.join("、")+"號":"未登記（"+got.length+" / "+need+"）")+"</span></h3>";
- h+='<p class="mut">佢睜眼嗰陣，先撳佢嘅座位登記身份，再輸入下面嘅行動。</p>';
+ h+='<p class="mut">他睜眼時，先點他的座位登記身份，再輸入下面的行動。</p>';
  h+=seatGrid({selected:got,onClick:"toggleRegIdx_"+idx,disabled:s=>!!S.identity[s]&&S.identity[s]!==role});
  return h+"</div>";
 }
@@ -473,7 +484,7 @@ function identitySummary(){
  return parts.join("｜")||"尚未登記";
 }
 /* ---------- 設定頁 ---------- */
-let keepScroll=false;
+let keepScroll=false;let showHome=!qs.get('room');
 function scrollToId(id){const el=$(id);if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-70,behavior:"smooth"});}
 function render(){
  const _y=window.scrollY;
@@ -484,12 +495,48 @@ function render(){
  if(ub){ub.classList.toggle("hidden",S.mode==="player");ub.disabled=!undoStack.length;
   ub.textContent="↩"+(undoStack.length?" "+undoStack.length:"");}
  if(S.mode==="player")return renderPlayer();
+ if(showHome){renderHome();save();return;}
  if(S.phase==="setup")renderSetup();
  else if(S.phase==="night")renderNight();
  else if(S.phase==="day")renderDay();
  else if(S.phase==="recap")renderRecap();
  save();publish();
  if(keepScroll)window.scrollTo(0,_y);keepScroll=false;
+}
+
+function profileName(){try{return localStorage.getItem("limoon_mc_profile")||me.name||"";}catch(e){return "";}}
+function setProfile(v){try{localStorage.setItem("limoon_mc_profile",v.trim());}catch(e){}me.name=v.trim();}
+function enterMC(){showHome=false;render();window.scrollTo(0,0);}
+function joinByCode(){const c=($("joinCode").value||"").trim().toUpperCase();if(!c){alert("請輸入房間代碼。");return;}location.href=location.pathname+"?room="+encodeURIComponent(c);}
+function renderHome(){
+ const name=profileName();
+ let stats={};try{stats=JSON.parse(localStorage.getItem("limoon_mc_stats")||"{}");}catch(e){}
+ const mine=name&&stats[name]?stats[name]:null;
+ const tot=Object.values(stats).reduce((a,r)=>({games:a.games+(r.games||0),wins:a.wins+(r.wins||0),score:a.score+(r.score||0)}),{games:0,wins:0,score:0});
+ const shown=mine||tot;
+ let h='<div class="card profile"><div class="avatar">🐺</div><div style="flex:1"><h2>'+esc(name||"狼人殺玩家")+'</h2>'
+  +'<div class="mut">場次 '+(shown.games||0)+' · 勝場 '+(shown.wins||0)+' · 總分 '+(shown.score||0)+'</div>'
+  +'<input placeholder="你的名字（戰績依姓名累計）" value="'+esc(name)+'" onchange="setProfile(this.value);renderHome()"></div></div>';
+ if(S.room)h+='<button class="nextbig" onclick="enterMC()">↩ 返回之前房間（房 '+esc(S.room)+' · '+esc(board().name)+'）</button>';
+ h+='<div class="bigchoice"><button onclick="enterMC()">🎤 我是 MC<small>開房主持、登記身份、跑夜晚口令</small></button>'
+  +'<button class="sec" onclick="document.getElementById(\'joinBox\').classList.remove(\'hidden\');document.getElementById(\'joinCode\').focus()">🪑 我是玩家<small>輸入房間代碼、選座位投票</small></button></div>';
+ h+='<div class="card hidden" id="joinBox"><h3 class="secttl">加入房間</h3><input id="joinCode" placeholder="房間代碼（例如 AB12）" style="text-transform:uppercase"><button class="nextbig" onclick="joinByCode()">加入並選座位</button></div>';
+ h+='<div class="card"><h3 class="secttl">附近房間</h3>';
+ if(S.room)h+='<button class="listrow" onclick="enterMC()"><span>🏠 房 '+esc(S.room)+'（'+esc(board().name)+'）</span><span class="arr">›</span></button>';
+ let savedMe=null;try{savedMe=JSON.parse(localStorage.getItem("limoon_mc_me")||"null");}catch(e){}
+ if(savedMe&&savedMe.room&&savedMe.room!==S.room)h+='<button class="listrow" onclick="location.href=location.pathname+\'?room='+esc(savedMe.room)+'\'"><span>🪑 上次玩家房 '+esc(savedMe.room)+(savedMe.seat?" · "+savedMe.seat+"號":"")+'</span><span class="arr">›</span></button>';
+ if(!S.room&&!(savedMe&&savedMe.room))h+='<p class="mut">目前沒有可返回的房間。跟 MC 拿房間代碼，或掃 QR Code 加入。</p>';
+ h+='</div>';
+ h+='<div class="card"><h3 class="secttl">MC 系統</h3>'
+  +'<button class="listrow" onclick="enterMC()"><span>🎤 主持台</span><span class="arr">›</span></button>'
+  +'<button class="listrow" onclick="openRules()"><span>🌙 夜晚規則設定</span><span class="arr">›</span></button>'
+  +'<button class="listrow" onclick="openVoteRoom()"><span>📱 投票房間（QR）</span><span class="arr">›</span></button>'
+  +'<button class="listrow" onclick="window.open(\'index.html\',\'_blank\')"><span>⏱ 發言計時器</span><span class="arr">›</span></button></div>';
+ h+='<div class="card"><h3 class="secttl">戰績</h3>'
+  +'<button class="listrow" onclick="openStats()"><span>📋 過往戰績</span><span class="arr">›</span></button>'
+  +'<button class="listrow" onclick="openStats()"><span>🏆 分數排名</span><span class="arr">›</span></button>'
+  +'<button class="listrow" onclick="openStats()"><span>📊 數據統計</span><span class="arr">›</span></button></div>';
+ $("app").innerHTML=h;
 }
 function renderSetup(){
  const b=board(),roles=curRoles();
@@ -648,7 +695,7 @@ function renderNight(){
  else h+='<button class="nextbig" onclick="stepNav(1)">下一項口令'+(steps[S.step+1]?" · "+esc(steps[S.step+1].title.replace("請睜眼","").replace("請閉眼","")):"")+"</button>";
  h+="</div>";
  h+='<div class="pills"><span class="pill">存活 <b>'+aliveN+" / "+seatCount()+'</b></span>'
-   +'<span class="pill">解藥 <b>'+(S.potions.save?"仲有":"已用")+'</b>　毒藥 <b>'+(S.potions.poison?"仲有":"已用")+"</b></span>"
+   +'<span class="pill">解藥 <b>'+(S.potions.save?"還有":"已用")+'</b>　毒藥 <b>'+(S.potions.poison?"還有":"已用")+"</b></span>"
    +(S.sheriff?'<span class="pill">警長 <b>'+S.sheriff+"號</b></span>":"")+"</div>";
  h+='<details class="card"><summary>板子備註</summary><p class="mut">'+esc(board().note)+"</p></details>";
  h+='<div class="card"><h2 style="color:#38d6f5">身份登記</h2><p class="mut">第 '+S.night+' 夜跟住叫醒次序逐個登記</p><p class="warn-t">'+esc(identitySummary())+"</p></div>";
