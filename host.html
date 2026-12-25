@@ -173,7 +173,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.3.6 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.7 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -300,13 +300,16 @@ const ROLE_META={
  "魔術師":{camp:"good",god:1,night:9,record:1},
  "惡靈騎士":{camp:"wolf",god:0,night:9,record:1},
  "血月使徒":{camp:"wolf",god:0,night:9,record:1},
- "石像鬼":{camp:"wolf",god:0,night:9,record:1}
+ "石像鬼":{camp:"wolf",god:0,night:9,record:1},
+ "暗戀者":{camp:"third",god:0,night:0,auto:"首夜選暗戀對象，勝負跟隨對象（法官確認）"}
 };
 const ALL_ROLES=Object.keys(ROLE_META);
 const BOARDS=[
  {id:"wolfking",name:"1 狼王守衛",roles:{"預言家":1,"女巫":1,"守衛":1,"獵人":1,"平民":4,"狼王":1,"狼人":3},note:"狼王出局可帶人（被毒依規則設定）。守衛與女巫同守同救目標死亡。"},
  {id:"std",name:"2 預女獵白",roles:{"預言家":1,"女巫":1,"獵人":1,"白癡":1,"平民":4,"狼人":4},note:"標準 12 人。白癡被放逐翻牌免死、失去投票權（依規則設定）。"},
  {id:"beauty",name:"3 狼美騎士",roles:{"預言家":1,"女巫":1,"騎士":1,"守衛":1,"平民":4,"狼美人":1,"狼人":3},note:"狼美人每晚魅惑一人，出局時被魅惑者殉情（騎士決鬥出局不觸發）。騎士白天決鬥。"},
+ {id:"wolf13",name:"4 13人進階",roles:{"預言家":1,"女巫":1,"獵人":1,"白癡":1,"平民":4,"狼人":4,"暗戀者":1},note:"標準預女獵白＋暗戀者（13人）。暗戀者首夜選暗戀對象，勝負跟隨對象；含第三方，勝負由法官確認、不自動判，計分跟隨對象陣營。"},
+ {id:"wolf15",name:"5 15人進階",roles:{"預言家":1,"女巫":1,"獵人":1,"白癡":1,"平民":6,"狼人":5},note:"15人：5狼＋預言家、女巫、獵人、白癡＋6平民。屠邊自動判定。"},
  {id:"custom",name:"＋ 自訂板子",custom:true,note:"17 種角色自由增減，夜晚順序自動排。標「待法官確認」的角色只登記記錄、不自動結算。"}
 ];
 const WAIT_BOARDS=["白狼王騎士","石像鬼守墓人","血月獵魔人","惡靈騎士","攝夢人","魔術師","風聲諜影"];
@@ -330,7 +333,7 @@ function checkWin(roles,alive){
  // roles:{seat:role} alive:Set/array of seats
  const A=new Set(alive);let wolves=0,vill=0,gods=0;
  Object.keys(roles).forEach(s=>{if(!A.has(+s))return;const r=roles[s];if(!r)return;
-   if(ROLE_META[r].camp==="wolf")wolves++;else if(r==="平民")vill++;else gods++;});
+   if(ROLE_META[r].camp==="wolf")wolves++;else if(ROLE_META[r].camp==="third"){}else if(r==="平民")vill++;else gods++;});
  if(wolves===0)return "good";
  if(vill===0||gods===0)return "wolf";
  return null;
@@ -387,7 +390,7 @@ let S=null;
 function newState(){
  return {mode:"host",room:"",boardId:"wolfking",customRoles:{"預言家":1,"女巫":1,"獵人":1,"守衛":1,"平民":4,"狼人":4},
  rules:Object.assign({},DEFAULT_RULES),phase:"setup",night:1,step:0,names:{},seatTokens:{},joinReject:null,joinNotice:null,identity:{},alive:{},
- sheriff:0,idiotFlipped:{},potions:{save:true,poison:true},lastGuard:0,lastCharm:0,
+ sheriff:0,loverTarget:0,idiotFlipped:{},potions:{save:true,poison:true},lastGuard:0,lastCharm:0,
  act:{},actDone:{},events:[],nightLog:[],voteOpen:null,voteRound:0,playerVotes:{sheriff:{},exile:{}},voteText:{sheriff:"",exile:""},voteResult:{sheriff:"",exile:""},candidates:[],winner:null,mvp:0,statsSaved:false,
  voice:true,autoVoice:false,msg:"",dayLog:[]};
 }
@@ -399,7 +402,7 @@ if(!S.voteText||typeof S.voteText!=="object")S.voteText={sheriff:"",exile:""};
 if(!S.voteResult||typeof S.voteResult!=="object")S.voteResult={sheriff:"",exile:""};
 if(typeof S.voteRound!=="number")S.voteRound=0;
 if(!Array.isArray(S.nightLog))S.nightLog=[];
-if(!S.actDone||typeof S.actDone!=="object"){S.actDone={};["guard","knife","poison","charm","check"].forEach(k=>{if(S.act&&S.act[k])S.actDone[k]=true;});}
+if(!S.actDone||typeof S.actDone!=="object"){S.actDone={};["lover","guard","knife","poison","charm","check"].forEach(k=>{if(S.act&&S.act[k])S.actDone[k]=true;});}
 if(!S.seatTokens||typeof S.seatTokens!=="object")S.seatTokens={};
 let me={seat:0,name:"",token:localStorage.getItem("limoon_mc_token")||Math.random().toString(36).slice(2,10),reclaimed:false,lastNoticeT:0};
 localStorage.setItem("limoon_mc_token",me.token);
@@ -414,7 +417,8 @@ function roleDone(r){return seatsOf(r).length>=roleCount(r);}
 function wolvesDone(){return [...new Set(curRoles())].filter(r=>ROLE_META[r].camp==="wolf").every(roleDone);}
 function specialsDone(){return [...new Set(curRoles())].filter(r=>r!=="平民").every(roleDone);}
 function campOf(seat){const role=S.identity[seat];if(role)return ROLE_META[role].camp;return wolvesDone()?"good":null;}
-function scoreSeat(seat,winner){const c=campOf(seat);if(!c||!winner)return null;
+function effectiveCamp(seat){if(S.identity[seat]==="暗戀者"){return S.loverTarget?campOf(S.loverTarget):null;}return campOf(seat);}
+function scoreSeat(seat,winner){const c=effectiveCamp(seat);if(!c||!winner)return null;
  if(winner==="wolf")return c==="wolf"?10:-5;
  if(winner==="good")return c==="wolf"?-8:6;
  return null;}
@@ -634,7 +638,7 @@ function renderSetup(){
  }
  h+="<h3>板子詳情 · "+esc(b.name)+"</h3>";
  const cnt={};roles.forEach(r=>cnt[r]=(cnt[r]||0)+1);
- h+="<div>"+Object.keys(cnt).map(r=>'<span class="tag '+(ROLE_META[r].camp==="wolf"?"wolf":"good")+'">'+r+" ×"+cnt[r]+"</span>").join("")+"</div>";
+ h+="<div>"+Object.keys(cnt).map(r=>'<span class="tag '+(ROLE_META[r].camp==="wolf"?"wolf":ROLE_META[r].camp==="third"?"wait":"good")+'">'+r+" ×"+cnt[r]+"</span>").join("")+"</div>";
  h+='<p class="mut">夜晚順序：天黑請閉眼 → '+nightOrder(roles).join(" → ")+' → 天亮了</p>';
  const auto=Object.keys(cnt).filter(r=>ROLE_META[r].auto&&r!=="平民");
  const rec=Object.keys(cnt).filter(r=>ROLE_META[r].record);
@@ -673,7 +677,9 @@ function drawQR(){
  }catch(e){}
 }
 function copyText(t){if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert("已複製"));else prompt("複製這段：",t);}
-function pickBoard(id){S.boardId=id;render();}
+function pickBoard(id){S.boardId=id;const n=seatCount();
+ [S.names,S.seatTokens,S.playerVotes.sheriff,S.playerVotes.exile].forEach(o=>Object.keys(o).forEach(k=>{if(+k>n)delete o[k];}));
+ render();}
 function customAdj(r,d){S.customRoles[r]=Math.max(0,Math.min(8,(S.customRoles[r]||0)+d));render();}
 function setName(s,v){v=v.trim();if(v)S.names[s]=v;else{delete S.names[s];delete S.seatTokens[s];}save();publish();}
 function kickSeat(s){
@@ -707,7 +713,7 @@ function startGame(){
  pushUndo("開新一局");
  if(!S.room)createRoom();
  S.identity={};S.alive={};for(let i=1;i<=n;i++)S.alive[i]=true;
- S.sheriff=0;S.idiotFlipped={};S.potions={save:true,poison:true};S.lastGuard=0;S.lastCharm=0;
+ S.sheriff=0;S.loverTarget=0;S.idiotFlipped={};S.potions={save:true,poison:true};S.lastGuard=0;S.lastCharm=0;
  S.night=1;S.events=[];S.nightLog=[];S.winner=null;S.mvp=0;S.statsSaved=false;S.candidates=[];S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};S.voteOpen=null;
  logEvent("開局："+board().name+"（"+n+"人）");
  logNight("【開局】板子："+board().name.replace(/^\d+\s+/,"").replace(/^＋\s*/,"")+"　流程："+buildSteps().map(x=>x.title.replace("請睜眼","").replace("天亮了","天亮")).join(" → "));
@@ -715,7 +721,7 @@ function startGame(){
 }
 function startNight(){
  S.phase="night";S.step=0;
- S.act={guard:0,knife:0,save:false,poison:0,charm:0,check:0,checkResult:"",notes:{}};
+ S.act={lover:0,guard:0,knife:0,save:false,poison:0,charm:0,check:0,checkResult:"",notes:{}};
  S.actDone={};
  logNight("—— 第"+S.night+"夜 ——");
  S.msg="第 "+S.night+" 夜，天黑請閉眼";
@@ -725,6 +731,7 @@ function startNight(){
 function buildSteps(){
  const roles=curRoles(),steps=[{type:"close",title:"天黑請閉眼",say:"天黑請閉眼"}];
  const has=r=>roles.includes(r);
+ if(has("暗戀者")&&S.night===1)steps.push({type:"lover",title:"暗戀者請睜眼",say:"暗戀者請睜眼，請選擇你的暗戀對象"});
  if(has("守衛"))steps.push({type:"guard",title:"守衛請睜眼",say:"守衛請睜眼，請選擇今晚守護的玩家"});
  const wolves=["狼人","狼王","狼美人","白狼王"].filter(has);
  if(wolves.length)steps.push({type:"wolves",title:"狼人請睜眼",say:"狼人請睜眼，請確認同伴，選擇今晚襲擊的目標",wolves});
@@ -773,8 +780,8 @@ function stepNav(d){
  render();speakStep();scrollToId("cmdCard");
 }
 function actBtn(label,sel,fn){return '<button class="'+(sel?"on":"sec")+'" onclick="'+fn+'">'+label+"</button>";}
-const ROLE_CHAR={"預言家":"預","女巫":"女","獵人":"獵","白癡":"白","守衛":"守","騎士":"騎","平民":"民","狼人":"狼","狼王":"王","狼美人":"美","白狼王":"白王","守墓人":"墓","攝夢人":"夢","魔術師":"魔","惡靈騎士":"惡","血月使徒":"血","石像鬼":"石"};
-const ROLE_COLOR={"預言家":"#38d6f5","女巫":"#c084fc","獵人":"#fb923c","白癡":"#f9a8d4","守衛":"#4ade80","騎士":"#facc15","平民":"#d8c49a"};
+const ROLE_CHAR={"預言家":"預","女巫":"女","獵人":"獵","白癡":"白","守衛":"守","騎士":"騎","平民":"民","狼人":"狼","狼王":"王","狼美人":"美","白狼王":"白王","守墓人":"墓","攝夢人":"夢","魔術師":"魔","惡靈騎士":"惡","血月使徒":"血","石像鬼":"石","暗戀者":"戀"};
+const ROLE_COLOR={"預言家":"#38d6f5","女巫":"#c084fc","獵人":"#fb923c","白癡":"#f9a8d4","守衛":"#4ade80","騎士":"#facc15","平民":"#d8c49a","暗戀者":"#f472b6"};
 function roleCharColor(r){
  if(ROLE_COLOR[r])return ROLE_COLOR[r];
  return ROLE_META[r]&&ROLE_META[r].camp==="wolf"?"#ff7b8a":"#94a3b8";
@@ -786,6 +793,7 @@ function nightWarnings(){
    const need=roleCount(r),got=seatsOf(r).length;
    if(got<need)warn.push(r+"身份（還差"+(need-got)+"人）");
  });
+ if(has("暗戀者")&&S.night===1&&!S.loverTarget)warn.push("暗戀者暗戀對象");
  if(has("守衛")&&aliveRole("守衛")&&!done.guard)warn.push("守衛守護");
  const wolfRoles=["狼人","狼王","狼美人","白狼王"].filter(has);
  if(wolfRoles.length&&wolfRoles.some(aliveRole)&&!done.knife)warn.push("狼人刀口");
@@ -863,10 +871,11 @@ function targetGrid(key,opts){
  return seatGrid({selected:S.act[key]?[S.act[key]]:[],onClick:"setAct_"+key,
    disabled:s=>S.alive[s]===false||(opts.disabled&&opts.disabled(s))});
 }
-const ACT_LABEL={guard:"守衛守護",knife:"狼人刀口",poison:"女巫毒藥",charm:"狼美人魅惑",check:"預言家查驗"};
+const ACT_LABEL={lover:"暗戀者暗戀對象",guard:"守衛守護",knife:"狼人刀口",poison:"女巫毒藥",charm:"狼美人魅惑",check:"預言家查驗"};
 ["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{
  pushUndo("夜晚行動 "+k+" "+s+"號");
  S.act[k]=S.act[k]===s?0:s;
+ if(k==="lover")S.loverTarget=S.act[k];
  if(!S.actDone)S.actDone={};
  S.actDone[k]=S.act[k]!==0;
  if(k==="check")S.act.checkResult="";
@@ -900,6 +909,13 @@ function nightStepBody(st){
  if(st.type==="close"){
    h+="<h2>全體閉眼</h2><p class='mut'>確認所有玩家閉眼後，按下一項開始逐角色口令。法官在每個角色睜眼時登記他的號碼。</p>";
    h+='<details><summary>玩家姓名（選填）</summary>'+namesCard()+'</details>';
+ }
+ if(st.type==="lover"){
+   h+=regGridIdx("暗戀者");
+   const lSeat=seatsOf("暗戀者")[0];
+   h+="<div class=\"actsec\"><h3><span class=\"dot\"></span>暗戀對象"+(S.loverTarget?' <span class="ok-t">暗戀 '+S.loverTarget+"號</span>":' <span class="warn-t">未輸入</span>')+"</h3>";
+   h+=targetGrid("lover",{disabled:s=>s===lSeat});
+   h+='<p class="mut">首夜選一名其他玩家，勝負跟隨對象；對象與預言家都不知道。含第三方，勝負由法官確認。</p></div>';
  }
  if(st.type==="guard"){
    h+=regGridIdx("守衛");
@@ -994,6 +1010,7 @@ function dawnPreview(){
  if(!r.deaths.length)h+='<p class="ok-t" style="font-size:22px">🌙 平安夜，今晚無人死亡</p>';
  else h+="<p style='font-size:20px'>今晚死亡："+r.deaths.map(s=>'<b class="bad-t">'+s+"號</b>"+(nameOf(s)?" "+esc(nameOf(s)):"")+"（"+r.why[s]+"）").join("、")+"</p>";
  const lines=[];
+ if(S.night===1&&S.loverTarget)lines.push("暗戀者暗戀 "+S.loverTarget+"號");
  if(S.act.guard)lines.push("守衛守 "+S.act.guard+"號");
  lines.push(S.act.knife?"狼刀 "+S.act.knife+"號":"狼人空刀");
  if(S.act.save)lines.push("女巫救 "+S.act.knife+"號");
@@ -1190,6 +1207,7 @@ function applyVoteText(kind){
  S.voteResult[kind]=msg;S.msg=msg;speak(msg);render();
 }
 function suggestWinner(){
+ if(curRoles().some(r=>ROLE_META[r].camp==="third"))return null; /* 第三方勝負法官確認 */
  if(!Object.keys(S.identity).length||!specialsDone())return null;
  inferVillagers();
  return checkWin(S.identity,aliveSeats());
@@ -1259,7 +1277,7 @@ function saveStats(){
    const n=nameOf(i),sc=scoreSeat(i,S.winner);if(sc===null)continue;
    const st=stats[n]=stats[n]||{games:0,wins:0,score:0};
    st.games++;st.score+=sc;
-   if((S.winner==="wolf")===(campOf(i)==="wolf"))st.wins++;
+   if((S.winner==="wolf")===(effectiveCamp(i)==="wolf"))st.wins++;
  }
  localStorage.setItem("limoon_mc_stats",JSON.stringify(stats));
  S.statsSaved=true;render();
