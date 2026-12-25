@@ -286,6 +286,7 @@
       </details>
     </div>
 
+    <button class="big hidden" id="btnViewerFullscreen" style="margin-bottom:8px">⛶ 全螢幕</button>
     <button class="big" id="btnLeave">離開</button>
     <details class="card fold" id="settingsCard" style="margin-top:8px">
       <summary style="font-size:14px;padding:6px 10px;text-align:center">⚙ 設定</summary>
@@ -343,13 +344,13 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.15 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.16 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
 <div id="fsOverlay" class="hidden" role="dialog" aria-label="全螢幕大字">
   <button id="fsExit">✕ 結束全螢幕</button>
-  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.15</div>
+  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.16</div>
   <div class="fs-speaker" id="fsSpeaker"></div>
   <div class="fs-next" id="fsNext"></div>
   <div class="fs-clock" id="fsClock">1:30</div>
@@ -1116,6 +1117,7 @@ function enterStage(){
   $("home").classList.add("hidden");
   $("stage").classList.remove("hidden");
   $("controls").classList.toggle("hidden",mode==="viewer");
+  $("btnViewerFullscreen").classList.toggle("hidden",!(mode==="viewer"&&!IS_DISPLAY));
   $("roomInfo").classList.toggle("hidden",mode==="solo");
   updateViewerCount(); // 主持人一進房就看到「觀看中：0 台手機」，有人加入即跳增
   $("roomCode").textContent=room||"------";
@@ -1427,6 +1429,7 @@ function exitFullscreen(){
   }
 }
 $("btnFullscreen2").onclick=enterFullscreen;
+$("btnViewerFullscreen").onclick=enterFullscreen;
 $("fsExit").onclick=exitFullscreen;
 document.addEventListener("fullscreenchange",()=>{
   if(!document.fullscreenElement&&fsOpen)exitFullscreen(); // 按 Esc / 系統手勢離開時一起關覆蓋層
