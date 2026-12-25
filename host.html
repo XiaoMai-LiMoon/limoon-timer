@@ -104,7 +104,7 @@ h2{font-size:23px}button{border-radius:14px}
 .listrow:last-child{border-bottom:0}.listrow .arr{margin-left:auto;color:#7e93b8}
 .secttl{color:#38d6f5;font-size:20px;margin:4px 0 8px}
 
-/* v2.3.1 Wolfking flow: sticky bottom bar, autoplay countdown, stacked sections */
+/* v2.3.2 Wolfking flow: sticky bottom bar, autoplay countdown, stacked sections */
 .startbig{width:100%;margin:10px 0 2px;background:#38c8f0;color:#04222e;font-size:19px;padding:16px;border-radius:14px}
 .boardnum{color:#38d6f5;font-weight:900;margin-right:6px}
 .countdown{font-size:30px;font-weight:900;color:#38d6f5;font-variant-numeric:tabular-nums;line-height:1}
@@ -162,7 +162,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.3.1 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.2 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -567,7 +567,7 @@ function renderHome(){
   +'<div class="mut">場次 '+(shown.games||0)+' · 勝場 '+(shown.wins||0)+' · 總分 '+(shown.score||0)+'</div>'
   +'<input placeholder="你的名字（戰績依姓名累計）" value="'+esc(name)+'" onchange="setProfile(this.value);renderHome()"></div></div>';
  if(S.room)h+='<button class="nextbig" onclick="enterMC()">↩ 返回之前房間（房 '+esc(S.room)+' · '+esc(board().name)+'）</button>';
- h+='<div class="bigchoice"><button onclick="enterMC()">🎤 我是 MC<small>開房主持、登記身份、跑夜晚口令</small></button>'
+ h+='<div class="bigchoice"><button onclick="enterMC()">🎤 我是法官<small>開房主持、登記身份、跑夜晚口令</small></button>'
   +'<button class="sec" onclick="document.getElementById(\'joinBox\').classList.remove(\'hidden\');document.getElementById(\'joinCode\').focus()">🪑 我是玩家<small>輸入房間代碼、選座位投票</small></button></div>';
  h+='<div class="card hidden" id="joinBox"><h3 class="secttl">加入房間</h3><input id="joinCode" placeholder="房間代碼（例如 AB12）" style="text-transform:uppercase"><button class="nextbig" onclick="joinByCode()">加入並選座位</button></div>';
  h+='<div class="card"><h3 class="secttl">MC 系統</h3>'
