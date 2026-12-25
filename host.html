@@ -104,7 +104,7 @@ h2{font-size:23px}button{border-radius:14px}
 .listrow:last-child{border-bottom:0}.listrow .arr{margin-left:auto;color:#7e93b8}
 .secttl{color:#38d6f5;font-size:20px;margin:4px 0 8px}
 
-/* v2.3.3 Wolfking flow: sticky bottom bar, autoplay countdown, stacked sections */
+/* v2.3.4 Wolfking flow: sticky bottom bar, autoplay countdown, stacked sections */
 .startbig{width:100%;margin:10px 0 2px;background:#38c8f0;color:#04222e;font-size:19px;padding:16px;border-radius:14px}
 .boardnum{color:#38d6f5;font-weight:900;margin-right:6px}
 .countdown{font-size:30px;font-weight:900;color:#38d6f5;font-variant-numeric:tabular-nums;line-height:1}
@@ -162,7 +162,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.3.3 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.4 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -555,7 +555,7 @@ function render(){
 
 function profileName(){try{return localStorage.getItem("limoon_mc_profile")||me.name||"";}catch(e){return "";}}
 function setProfile(v){try{localStorage.setItem("limoon_mc_profile",v.trim());}catch(e){}me.name=v.trim();}
-function enterMC(){showHome=false;render();window.scrollTo(0,0);}
+function enterMC(){showHome=false;if(!S.room)createRoom();else render();window.scrollTo(0,0);}
 function joinByCode(){const c=($("joinCode").value||"").trim().toUpperCase();if(!c){alert("請輸入房間代碼。");return;}location.href=location.pathname+"?room="+encodeURIComponent(c);}
 function renderHome(){
  const name=profileName();
@@ -660,7 +660,8 @@ function createRoom(){
  if(S.room&&hasSeats&&!confirm("重新建房會清空目前座位與姓名，確定？"))return;
  pushUndo("建立新房間");
  const chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let code="";
- for(let i=0;i<4;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+ const deleted=localStorage.getItem("limoon_mc_deleted_room")||"";
+ do{code="";for(let i=0;i<4;i++)code+=chars[Math.floor(Math.random()*chars.length)];}while(code===deleted||code===S.room);
  S.room=code;S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};
  S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};S.candidates=[];S.voteOpen=null;
  connectMQTT();if(mqtt){mqtt.subscribe(topicCmd());mqtt.subscribe(topicState());}
@@ -1157,10 +1158,16 @@ function openMenu(){
   +'<button class="danger" onclick="leaveGame()">🚪 離開／完全重置</button></div>');
 }
 function leaveGame(){
- if(!confirm("確定離開並清除本局？（可用倒退救回）"))return;
- pushUndo("離開／完全重置");
- S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};S.msg="主持人已關閉房間";publish();
- localStorage.removeItem("limoon_mc_host");S=newState();closePanel();render();
+ if(!confirm("確定離開？舊房間代碼會刪除，座位、姓名、投票全清；重新進入會產生新房間代碼。"))return;
+ const oldRoom=S.room,boardId=S.boardId,custom=S.customRoles,rules=S.rules,voice=S.voice;
+ stopAuto();
+ S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};
+ S.candidates=[];S.voteOpen=null;S.msg="主持人已關閉房間，請等新房間代碼";publish();
+ if(oldRoom)localStorage.setItem("limoon_mc_deleted_room",oldRoom);
+ localStorage.removeItem("limoon_mc_host");localStorage.removeItem("limoon_mc_me");localStorage.removeItem("limoon_mc_undo");
+ undoStack=[];me.seat=0;
+ S=Object.assign(newState(),{boardId,customRoles:custom,rules,voice});
+ showHome=true;closePanel();render();window.scrollTo(0,0);
 }
 function openVoteRoom(){
  if(!S.room)createRoom();
