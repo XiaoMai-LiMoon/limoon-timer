@@ -146,6 +146,7 @@
   #fsOverlay .fs-controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2.4vmin}
   #fsOverlay .fs-controls button{background:#1c2745;font-size:17px;padding:14px 22px;border-radius:14px}
   #fsOverlay .fs-controls button.primary{background:var(--accent)}
+  #fsVer{position:absolute;left:14px;bottom:calc(10px + env(safe-area-inset-bottom));color:var(--muted);opacity:.8;font-size:clamp(13px,2.2vmin,20px)}
   #fsExit{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;background:#1c2745;
     font-size:15px;padding:11px 16px;border-radius:99px}
 </style>
@@ -342,12 +343,13 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.14 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.15 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
 <div id="fsOverlay" class="hidden" role="dialog" aria-label="全螢幕大字">
   <button id="fsExit">✕ 結束全螢幕</button>
+  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.15</div>
   <div class="fs-speaker" id="fsSpeaker"></div>
   <div class="fs-next" id="fsNext"></div>
   <div class="fs-clock" id="fsClock">1:30</div>
