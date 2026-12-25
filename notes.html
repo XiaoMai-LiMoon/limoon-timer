@@ -159,7 +159,9 @@ font-size:.6rem;font-weight:800;border-radius:999px;padding:0 5px;line-height:1.
 .seat .tag.sub{font-size:.56rem;padding:0 4px}
 .chip.gold[aria-pressed="true"]{background:#fef3c7;color:#92400e}
 .chip.silver[aria-pressed="true"]{background:#e2e8f0;color:#475569}
-.subtagrow{display:flex;align-items:center;gap:5px;margin-top:5px}
+.tag.custom{background:#ede9fe;color:#5b21b6}
+.chip.custom[aria-pressed="true"]{background:#ede9fe;color:#5b21b6}
+.subtagrow{display:flex;align-items:flex-start;gap:5px;margin-top:5px;flex-wrap:wrap}
 .subtagrow .sublabel{font-size:.82rem;font-weight:800;color:var(--muted)}
 .seat.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),var(--shadow)}
 .seat.dead{opacity:.55}
@@ -458,10 +460,15 @@ text-decoration:none;text-align:center;
 </div>
 <p class="addhint" id="boardHint" style="margin:0 0 5px"></p>
 <div class="chips" id="identityChips"></div>
-<div class="subtagrow"><span class="sublabel">副標記</span><div class="chips" id="subTagChips">
-<button class="chip gold" data-subtag="gold" aria-pressed="false">金水</button>
-<button class="chip silver" data-subtag="silver" aria-pressed="false">銀水</button>
-</div></div>
+<div class="subtagrow"><span class="sublabel">副標記</span><div class="chips" id="subTagChips"></div></div>
+<details class="addbox">
+<summary>＋ 新增副標記</summary>
+<div class="addrow">
+<input type="text" id="customSubTagInput" placeholder="副標記，例如：警徽流" autocomplete="off" maxlength="12" aria-label="新增副標記">
+<button class="btn" id="addSubTagBtn">＋ 新增</button>
+</div>
+<p class="addhint">自己新增的副標記只存在這台裝置，開新局也不會清除，點一下就能標記／取消這位玩家。</p>
+</details>
 <div class="editbar" id="identityEditBar">
 <span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整標籤順序，順序會存在這台裝置。點標籤改文字和顏色，點 × 刪除（預設也能刪）。刪掉的標籤若已套用在玩家身上，會改回未標記，發言紀錄保留。</span>
 <button class="btn" id="identityRestoreBtn">恢復預設</button>
@@ -623,7 +630,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.5 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.6 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -664,6 +671,8 @@ return found;
 var DEFAULT_QUICK = ["跳預言家","查殺","金水","銀水","警徽流","自爆","遺言","踩","保"];
 /* 備註快速詞與玩家紀錄快速詞分開，預設只保留使用者指定的四個 */
 var DEFAULT_EVENT_QUICK = ["警上","警下","投給","拿警徽"];
+/* 副標記預設金水／銀水，玩家可自己新增，存這台裝置 */
+var DEFAULT_SUBTAGS = ["金水","銀水"];
 var MOVED_TO_EVENT = ["警上","警下","投給","拿警徽"];
 /* 舊版擅自加進預設的詞：開啟時從已存清單清掉一次（見 loadSettings 的一次性清理），
    清理後玩家自己再新增同樣的詞會正常保留 */
@@ -677,6 +686,7 @@ var SETTINGS_KEY = "limoon-werewolf-note-settings-v1";
 var identities = DEFAULT_IDENTITIES.map(function(d){ return { key:d.key, label:d.label, color:d.color};});
 var quickWords = DEFAULT_QUICK.slice();
 var eventQuickWords = DEFAULT_EVENT_QUICK.slice();
+var subTags = DEFAULT_SUBTAGS.slice();
 var customSeq = 0;
 /* 新裝置的預設本來就乾淨，視為已清理；只有舊版存過的清單需要清一次 */
 var presetCleanupV1 = true;
@@ -734,6 +744,16 @@ seenEvWords[word] = true; evWords.push(word);
 });
 eventQuickWords = evWords;
 }
+if (data && Array.isArray(data.subTags)){
+var seenSub = {}, subs = [];
+data.subTags.forEach(function(w){
+if (typeof w!== "string") return;
+var word = w.trim().slice(0, 12);
+if (!word || seenSub[word]) return;
+seenSub[word] = true; subs.push(word);
+});
+if (subs.length) subTags = subs;
+}
 if (data && typeof data.boardId === "string" && (data.boardId === "" || BOARDS[Number(data.boardId)]))
 boardId = data.boardId;
 if (data && typeof data.customSeq === "number" && data.customSeq > 0)
@@ -747,7 +767,7 @@ saveSettings(); /* 寫回清理後的清單，之後不再重複清理 */
 function saveSettings(){
 try {
 window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-identities:identities, boardId:boardId, quickWords:quickWords, eventQuickWords:eventQuickWords, customSeq:customSeq, presetCleanupV1:presetCleanupV1
+identities:identities, boardId:boardId, quickWords:quickWords, eventQuickWords:eventQuickWords, subTags:subTags, customSeq:customSeq, presetCleanupV1:presetCleanupV1
 }));
 } catch(e){ /* 存不進去不擋使用，修改在本次開啟內有效 */ }
 }
@@ -755,7 +775,7 @@ loadSettings();
 
 function freshPlayers(){
 var arr = [];
-for (var i=0;i<MAX_PLAYERS;i++) arr.push({ identity:"none", alive:true, note:"", gold:false, silver:false});
+for (var i=0;i<MAX_PLAYERS;i++) arr.push({ identity:"none", alive:true, note:"", subTags:[]});
 return arr;
 }
 var state = {
@@ -796,7 +816,37 @@ return NONE_FALLBACK; /* 標籤被刪掉時，未標記玩家仍顯示「未標�
 }
 function identityLabel(key){ return identityInfo(key).label;}
 function identityColor(key){ return identityInfo(key).color;}
-function subTagLabels(p){ var a=[]; if(p.gold)a.push("金水"); if(p.silver)a.push("銀水"); return a;}
+function subTagClass(label){ return label==="金水"? "gold": (label==="銀水"? "silver": "custom");}
+function subTagLabels(p){
+var mine = (p && Array.isArray(p.subTags))? p.subTags: [];
+var a = subTags.filter(function(t){ return mine.indexOf(t)!== -1;});
+mine.forEach(function(t){ if (a.indexOf(t)=== -1) a.push(t);});
+return a;
+}
+function buildSubTagChips(){
+var box = $("subTagChips");
+box.innerHTML = "";
+subTags.forEach(function(label){
+var b = document.createElement("button");
+b.className = "chip " + subTagClass(label);
+b.textContent = label;
+b.dataset.subtag = label;
+b.setAttribute("aria-pressed", player().subTags.indexOf(label)!== -1? "true": "false");
+b.setAttribute("aria-label", "副標記「" + label + "」");
+box.appendChild(b);
+});
+}
+function addCustomSubTag(){
+var input = $("customSubTagInput");
+var word = input.value.trim().slice(0, 12);
+if (!word){ toast("先輸入想新增的副標記"); input.focus(); return;}
+if (subTags.indexOf(word)!== -1){ toast("已經有「" + word + "」這個副標記了"); return;}
+subTags.push(word);
+input.value = "";
+saveSettings();
+buildSubTagChips(); renderEditor();
+toast("已新增副標記「" + word + "」，點一下就能標記這位玩家");
+}
 function displayName(seat){ return seat + " 號";}
 function memoText(){ return (state.memo || "").trim();}
 
@@ -830,10 +880,14 @@ b.setAttribute("aria-pressed", seat===state.selected? "true": "false");
 b.innerHTML =
 '<span class="deadmark">出局</span><span class="dot"></span>' +
 '<span class="num">' + seat + '</span>' +
-'<span class="tagrow"><span class="tag ' + identityColor(p.identity) + '"></span>' +
-(p.gold? '<span class="tag sub gold">金水</span>': '') +
-(p.silver? '<span class="tag sub silver">銀水</span>': '') + '</span>';
+ '<span class="tagrow"><span class="tag ' + identityColor(p.identity) + '"></span></span>';
 b.querySelector(".tag").textContent = identityLabel(p.identity);
+subTagLabels(p).forEach(function(label){
+var sp = document.createElement("span");
+sp.className = "tag sub " + subTagClass(label);
+sp.textContent = label;
+b.querySelector(".tagrow").appendChild(sp);
+});
 b.addEventListener("click", function(){
 state.selected = seat;
 renderAll();
@@ -863,7 +917,7 @@ for (var i=0;i<chips.length;i++)
 chips[i].setAttribute("aria-pressed", chips[i].dataset.key===p.identity? "true": "false");
 var schips = $("subTagChips").children;
 for (var k=0;k<schips.length;k++)
-schips[k].setAttribute("aria-pressed", p[schips[k].dataset.subtag]? "true": "false");
+schips[k].setAttribute("aria-pressed", p.subTags.indexOf(schips[k].dataset.subtag)!== -1? "true": "false");
 var achips = $("aliveChips").children;
 for (var j=0;j<achips.length;j++)
 achips[j].setAttribute("aria-pressed", (achips[j].dataset.alive==="1")===p.alive? "true": "false");
@@ -1761,8 +1815,10 @@ renderDayEvent();
 $("subTagChips").addEventListener("click", function(e){
 var b = e.target.closest("button[data-subtag]");
 if (!b) return;
-var key = b.dataset.subtag;
-player()[key] = !player()[key];
+var label = b.dataset.subtag;
+var mine = player().subTags;
+var at = mine.indexOf(label);
+if (at=== -1) mine.push(label); else mine.splice(at, 1);
 renderSeats(); renderEditor();
 });
 $("aliveChips").addEventListener("click", function(e){
@@ -1775,6 +1831,10 @@ renderSeats(); renderEditor();
 $("addIdentityBtn").addEventListener("click", addCustomIdentity);
 $("customIdentityInput").addEventListener("keydown", function(e){
 if (e.key==="Enter"){ e.preventDefault(); addCustomIdentity();}
+});
+$("addSubTagBtn").addEventListener("click", addCustomSubTag);
+$("customSubTagInput").addEventListener("keydown", function(e){
+if (e.key==="Enter"){ e.preventDefault(); addCustomSubTag();}
 });
 $("addQuickBtn").addEventListener("click", addCustomQuick);
 $("customQuickInput").addEventListener("keydown", function(e){
@@ -2074,6 +2134,8 @@ var tplQuick = sanitizeTemplateWords(data.quickWords);
 if (tplQuick) tpl.quickWords = tplQuick;
 var tplEventQuick = sanitizeTemplateWords(data.eventQuickWords);
 if (tplEventQuick) tpl.eventQuickWords = tplEventQuick;
+var tplSubTags = sanitizeTemplateWords(data.subTags);
+if (tplSubTags) tpl.subTags = tplSubTags.map(function(w){ return w.slice(0, 12);});
 return tpl;
 }
 function loadTemplates(){
@@ -2115,9 +2177,13 @@ if (Array.isArray(tpl.eventQuickWords)){
 eventQuickWords = sanitizeTemplateWords(tpl.eventQuickWords);
 settingsChanged = true;
 }
+if (Array.isArray(tpl.subTags) && tpl.subTags.length){
+subTags = sanitizeTemplateWords(tpl.subTags).map(function(w){ return w.slice(0, 12);});
+settingsChanged = true;
+}
 if (settingsChanged){
 saveSettings();
-buildIdentityChips(); buildQuickChips(); buildEventQuickChips();
+buildIdentityChips(); buildQuickChips(); buildEventQuickChips(); buildSubTagChips();
 }
 overviewFilter = 0;
 $("dayEventPanel").open = !!tpl.memo;
@@ -2135,7 +2201,7 @@ lines.push("# 「模板名稱：」後面是模板名字；「人數：」可留
 lines.push("# 【備註】下面是備註欄內容；【玩家備註】下面是每位玩家共用的備註。");
 lines.push("# 想每個號碼不同，就把【玩家備註】換成【1號備註】【2號備註】…分開寫。");
 lines.push("# 【身份標籤】每行一個標籤，寫法「標籤名（顏色）」，顏色可填紫／紅／綠／黃／灰，不寫當灰色；順序就是顯示順序。");
-lines.push("# 【玩家快速詞】和【備註快速詞】每行一個詞，順序就是顯示順序。");
+lines.push("# 【玩家快速詞】、【備註快速詞】和【副標記】每行一個詞，順序就是顯示順序。");
 lines.push("# 套用模板時，有寫標籤/詞語段落就會整組換上；整段刪掉就保留裝置上現有的標籤詞語。");
 lines.push("");
 lines.push("模板名稱：" + tpl.name);
@@ -2173,6 +2239,11 @@ lines.push("");
 lines.push("【備註快速詞】");
 tpl.eventQuickWords.forEach(function(w){ lines.push(w);});
 }
+if (Array.isArray(tpl.subTags)){
+lines.push("");
+lines.push("【副標記】");
+tpl.subTags.forEach(function(w){ lines.push(w);});
+}
 return lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }
 function parseTemplateText(text, fallbackName){
@@ -2183,7 +2254,7 @@ if (trimmed.charAt(0) === "{"){
 try { return sanitizeTemplate(JSON.parse(trimmed)); } catch(e){ return null; }
 }
 var name = "", count = 0, memoLines = [], playerLines = [], seatNotes = {};
-var identityLines = null, quickLines = null, eventQuickLines = null;
+var identityLines = null, quickLines = null, eventQuickLines = null, subTagLines = null;
 var section = null, sawSection = false;
 raw.split("\n").forEach(function(line){
 var t = line.trim();
@@ -2209,10 +2280,16 @@ section = "eventQuick"; sawSection = true;
 if (!eventQuickLines) eventQuickLines = [];
 return;
 }
-if (section === "identities" || section === "quick" || section === "eventQuick"){
+if (t === "【副標記】" || t === "[副標記]"){
+section = "subTags"; sawSection = true;
+if (!subTagLines) subTagLines = [];
+return;
+}
+if (section === "identities" || section === "quick" || section === "eventQuick" || section === "subTags"){
 if (!t || t.charAt(0) === "#") return; /* 空白行和註解忽略 */
 if (section === "identities") identityLines.push(t);
 else if (section === "quick") quickLines.push(t);
+else if (section === "subTags") subTagLines.push(t);
 else eventQuickLines.push(t);
 return;
 }
@@ -2245,6 +2322,7 @@ return { label:lineText.trim(), color:"none" }; /* 沒寫顏色當灰 */
 }
 if (quickLines) data.quickWords = quickLines;
 if (eventQuickLines) data.eventQuickWords = eventQuickLines;
+if (subTagLines) data.subTags = subTagLines;
 return sanitizeTemplate(data);
 }
 function downloadTemplate(tpl){
@@ -2287,6 +2365,9 @@ parts.push("玩家快速詞 " + tpl.quickWords.length + " 個：" +
 if (Array.isArray(tpl.eventQuickWords))
 parts.push("備註快速詞 " + tpl.eventQuickWords.length + " 個：" +
 (tpl.eventQuickWords.join("、") || "（無）"));
+if (Array.isArray(tpl.subTags))
+parts.push("副標記 " + tpl.subTags.length + " 個：" +
+(tpl.subTags.join("、") || "（無）"));
 return parts.join("\n");
 }
 function renderTemplateList(){
@@ -2355,7 +2436,7 @@ var notes = [];
 for (var seat=1; seat<=state.count; seat++) notes.push(state.players[seat-1].note || "");
 var tpl = { name:name, memo:state.memo || "", playerNotes:notes, count:state.count,
 identities:identities.map(function(i){ return { key:i.key, label:i.label, color:i.color};}),
-quickWords:quickWords.slice(), eventQuickWords:eventQuickWords.slice() };
+quickWords:quickWords.slice(), eventQuickWords:eventQuickWords.slice(), subTags:subTags.slice() };
 var existing = -1;
 for (var i=0;i<customTemplates.length;i++)
 if (customTemplates[i].name===name) existing = i;
@@ -2423,6 +2504,7 @@ toast(boardId === "" ? "已切回自訂標籤" : "已切換版型：" + BOARDS[N
 buildIdentityChips();
 buildQuickChips();
 buildEventQuickChips();
+buildSubTagChips();
 renderAll();
 })();
 </script>
