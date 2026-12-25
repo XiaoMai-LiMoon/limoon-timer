@@ -173,7 +173,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.3.7 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.8 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -1301,10 +1301,18 @@ function openMenu(){
   +'<button class="sec" onclick="closePanel();if(S.phase!==\'setup\'){S.phase=\'recap\';render();}else alert(\'開局後才有覆盤\')">📋 覆盤</button>'
   +'<button class="sec" onclick="closePanel();window.open(\'index.html\',\'_blank\')">⏱ 發言計時器</button>'
   +'<button class="sec" onclick="closePanel();clearSeats()">🧹 清空全部座位（法官）</button>'
-  +'<button class="danger" onclick="leaveGame()">🚪 離開／完全重置</button></div>');
+  +'<button class="danger" onclick="leaveGame()">🚪 離開房間</button></div>');
 }
 function leaveGame(){
- if(!confirm("確定離開？舊房間代碼會刪除，座位、姓名、投票全清；重新進入會產生新房間代碼。"))return;
+ openPanel('<h2>🚪 離開房間</h2><div class="menu">'
+  +'<button class="sec" onclick="leaveKeep()">💾 保留房間<small style="display:block;font-weight:400">房間代碼、座位、進度都保留，之後可從首頁「返回之前房間」回來</small></button>'
+  +'<button class="danger" onclick="leaveDelete()">🗑 刪掉房間<small style="display:block;font-weight:400">刪除房間代碼，座位、姓名、投票全清；重新進入產生新房間代碼</small></button></div>');
+}
+function leaveKeep(){
+ stopAuto();save();showHome=true;closePanel();render();window.scrollTo(0,0);
+}
+function leaveDelete(){
+ if(!confirm("確定刪掉房間？房間代碼會刪除，座位、姓名、投票全清。"))return;
  const oldRoom=S.room,boardId=S.boardId,custom=S.customRoles,rules=S.rules,voice=S.voice;
  stopAuto();
  S.names={};S.seatTokens={};S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};
