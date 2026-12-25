@@ -324,7 +324,7 @@
           <button data-sound="electronic">🎮 電子音</button>
           <button data-sound="none">🔇 無聲</button>
         </div>
-        <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。語音提醒只在主持人／單機裝置唸「剩下30秒」「剩下10秒」，觀看者不唸，避免多台一起出聲。</p>
+        <p class="hint">倒數到 30 秒時響一次；發言時間 30 秒以下不響。語音提醒唸「剩下30秒」「剩下10秒」：投影／電視模式由電視唸（主持人手機自動不重複唸），沒投影時由主持人／單機唸，一般觀看者不唸，避免多台一起出聲。電視若沒聲音，用遙控器按一下確認鍵開啟語音。</p>
         <div class="soundsep"></div>
         <p class="label">時間到聲音</p>
         <div class="soundgrid" id="endSounds">
@@ -342,7 +342,7 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.11 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.12 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
@@ -469,6 +469,7 @@ const BROKERS=[
 const $=id=>document.getElementById(id);
 const CODE_CHARS="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 let mode=null;            // 'host' | 'viewer' | 'solo'
+const IS_DISPLAY=(()=>{const q=new URLSearchParams(location.search);return q.get("display")==="1"||q.get("tv")==="1";})(); // 投影/電視大螢幕模式
 let room=null, mqtt=null, hostId=null, lockedHostId=null;
 let clockOffset=0;        // 主持人時鐘 - 本機時鐘（毫秒，估計值）
 let viewers=new Map();    // host 端：觀看者心跳
@@ -502,14 +503,24 @@ let endSound=loadSoundChoice("limoon-timer-end-sound","beep"); // 預設：時�
 /* 主持人統一控制聲音：主持人的提示音/結束音隨狀態同步給觀看者，全場一致。
    觀看者收到後改播主持人的選擇、不能改選（只能試聽），但自己的聲音/震動開關照舊。
    主持人/單機用自己的選擇；舊版主持人沒送聲音欄位時，觀看者用自己的選擇。 */
-let hostPromptSound=null, hostEndSound=null;
+let hostPromptSound=null, hostEndSound=null, hostVoiceOn=null; // 主持人的語音提醒開關（同步給電視）
 function effPromptSound(){return (mode==="viewer"&&hostPromptSound)?hostPromptSound:promptSound;}
 function effEndSound(){return (mode==="viewer"&&hostEndSound)?hostEndSound:endSound;}
 function soundLocked(){return mode==="viewer"&&!!hostPromptSound;}
 let warnedFor=null, warned10For=null, prevRemainMs=null, prevEndsKey=null;
 let voiceOn=true; try{voiceOn=localStorage.getItem("limoon-timer-voice")!=="0";}catch(e){}
+function effVoiceOn(){return (mode==="viewer"&&hostVoiceOn!==null)?hostVoiceOn:voiceOn;}
+/* 有電視/投影大螢幕在觀看時，語音改由電視唸，主持人手機不重複唸，避免兩台一起出聲 */
+function displayPresent(){
+  if(mode!=="host")return false;
+  const now=Date.now();
+  for(const v of viewers.values())if(v&&v.display&&now-v.t<=16000)return true;
+  return false;
+}
 function speakRemain(sec){
-  if(!voiceOn||!soundOn||document.hidden||mode==="viewer")return; // 只主持人/單機唸
+  if(!effVoiceOn()||!soundOn||document.hidden)return;
+  if(mode==="viewer"&&!IS_DISPLAY)return; // 一般觀看者不唸；投影/電視模式要唸
+  if(mode==="host"&&displayPresent())return; // 電視會唸，主持人不重複
   try{
     if(!("speechSynthesis" in window))return;
     speechSynthesis.cancel();
@@ -880,9 +891,11 @@ function canonicalState2(m){
 }
 /* sig3 簽主持人的聲音選擇。獨立一組簽章、不動 sig/sig2 的內容，
    舊版觀看端會忽略不認識的欄位，倒數與輪流顯示照常，不會壞掉 */
-function canonicalState3(m){
-  return JSON.stringify({v:m.v,hostId:m.hostId,sentAt:m.sentAt,
-    promptSound:m.promptSound,endSound:m.endSound});
+function canonicalState3(m,legacy){
+  const o={v:m.v,hostId:m.hostId,sentAt:m.sentAt,
+    promptSound:m.promptSound,endSound:m.endSound};
+  if(!legacy)o.voiceOn=!!m.voiceOn;
+  return JSON.stringify(o);
 }
 /* sig4 簽「房間已關閉」通知：主持人離開/關頁面時送出（retained），
    觀看端驗證通過才凍結倒數、停聲音；之後才加入的人也會立刻看到已關閉，
@@ -921,6 +934,9 @@ async function verifyState(m){
     if(m.sig3&&SOUND_IDS.includes(m.promptSound)&&SOUND_IDS.includes(m.endSound)){
       soundOk=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
         b64decode(m.sig3),new TextEncoder().encode(canonicalState3(m)));
+      if(!soundOk&&m.voiceOn===undefined) // 舊版主持人沒送 voiceOn，用舊格式驗
+        soundOk=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,
+          b64decode(m.sig3),new TextEncoder().encode(canonicalState3(m,true)));
     }
     return {rotOk,soundOk};
   }catch(e){return null;}
@@ -950,7 +966,7 @@ async function publishState(){
     duration:S.duration,total:S.total,
     running:S.running,endsAt:S.endsAt,remainMs:Math.round(currentRemainMs()),
     rot:S.rot,cur:S.cur,finished:S.finished,dir:S.dir,
-    promptSound,endSound, // 主持人的聲音選擇，觀看者照這個播，全場一致
+    promptSound,endSound,voiceOn, // 主持人的聲音選擇與語音開關，觀看者/電視照這個播，全場一致
     players:S.players.map(p=>({name:p.name,out:!!p.out,done:!!p.done,ext:p.ext||0,extCount:p.extCount||0}))
   };
   try{
@@ -988,7 +1004,7 @@ async function applyRemoteVerified(payload,myRoom){
     alertedFor=null;warnedFor=null;prevRemainMs=null;prevEndsKey=null;
     stopAllSounds();
     clearInterval(presenceTimer);
-    hostPromptSound=null;hostEndSound=null;renderSoundSettings(); // 恢復自己選的聲音
+    hostPromptSound=null;hostEndSound=null;hostVoiceOn=null;renderSoundSettings(); // 恢復自己選的聲音
     $("closedBanner").classList.remove("hidden");
     setConn(false,"主持人已離開，房間已關閉");
     if(mqtt){const mm=mqtt;mqtt=null;setTimeout(()=>mm.close(),100);}
@@ -1022,6 +1038,7 @@ async function applyRemoteVerified(payload,myRoom){
   if(verdict.soundOk){
     // 採用主持人的聲音選擇（不覆寫觀看者自己存的選擇，離開房間後恢復）
     hostPromptSound=m.promptSound;hostEndSound=m.endSound;
+    hostVoiceOn=(typeof m.voiceOn==="boolean")?m.voiceOn:null;
     renderSoundSettings();
   }
   render();
@@ -1045,7 +1062,7 @@ function startMqtt(){
     }
     if(topic===topicPresence()&&mode==="host"){
       let isNew=false;
-      try{const p=JSON.parse(payload);if(p.id){isNew=!viewers.has(p.id);viewers.set(p.id,Date.now());}}catch(e){}
+      try{const p=JSON.parse(payload);if(p.id){isNew=!viewers.has(p.id);viewers.set(p.id,{t:Date.now(),display:!!p.display});}}catch(e){}
       updateViewerCount();
       // 有人加入（或定期）就回送目前狀態，不依賴 retained 訊息
       if(isNew||Date.now()-lastPresenceReplyAt>3000){lastPresenceReplyAt=Date.now();publishState();}
@@ -1064,11 +1081,11 @@ function startMqtt(){
   mqtt.connect();
 }
 function sendPresence(){
-  if(mqtt&&mode==="viewer")mqtt.publish(topicPresence(),JSON.stringify({id:mqtt.clientId,t:Date.now()}),false);
+  if(mqtt&&mode==="viewer")mqtt.publish(topicPresence(),JSON.stringify({id:mqtt.clientId,t:Date.now(),display:IS_DISPLAY}),false);
 }
 function updateViewerCount(){
   const now=Date.now();
-  for(const[k,t]of viewers)if(now-t>16000)viewers.delete(k);
+  for(const[k,v]of viewers)if(now-((v&&v.t)||0)>16000)viewers.delete(k);
   const el=$("viewerCount");
   el.classList.toggle("hidden",mode!=="host");
   el.textContent="👀 觀看中："+viewers.size+" 台手機";
@@ -1133,7 +1150,7 @@ function leave(){
   hostFingerprint=null;expectedFingerprint=null;dirManual=false;
   roomClosed=false;hostClosedSent=false;closedMsgStr=null;pageClosing=false;
   $("closedBanner").classList.add("hidden");
-  hostPromptSound=null;hostEndSound=null;renderSoundSettings(); // 離開房間恢復自己選的聲音
+  hostPromptSound=null;hostEndSound=null;hostVoiceOn=null;renderSoundSettings(); // 離開房間恢復自己選的聲音
   if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}
   $("stage").classList.add("hidden");$("home").classList.remove("hidden");
 }
@@ -1433,7 +1450,7 @@ $("btnJoin").onclick=()=>{
   if(code.length!==6){const el=$("joinCode");el.focus();el.style.borderColor="var(--danger)";el.value="";el.placeholder="請輸入 6 碼代碼";setTimeout(()=>{el.style.borderColor="";el.placeholder="ABC123";},2000);return;}
   mode="viewer";room=code;lockedHostId=null;lockedPub=null;clockOffset=0;lastStateSentAt=0;
   roomClosed=false;hostClosedSent=false;closedMsgStr=null;pageClosing=false;
-  hostPromptSound=null;hostEndSound=null; // 等主持人同步聲音過來才鎖定
+  hostPromptSound=null;hostEndSound=null;hostVoiceOn=null; // 等主持人同步聲音過來才鎖定
   S.running=false;S.endsAt=null;S.remainMs=S.duration*1000;
   S.rot=false;S.finished=false;S.players=[];S.cur=0;
   enterStage();setConn(false,"連線中…");startMqtt();
@@ -1544,7 +1561,7 @@ $("btnCloseCast").onclick=()=>$("castPanel").classList.add("hidden");
 })();
 $("swSound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",soundOn);if(soundOn)beep(880,.15,0);};
 $("swVoice").classList.toggle("on",voiceOn);
-$("swVoice").onclick=e=>{voiceOn=!voiceOn;e.currentTarget.classList.toggle("on",voiceOn);try{localStorage.setItem("limoon-timer-voice",voiceOn?"1":"0");}catch(err){}if(voiceOn)speakRemain(30);else try{speechSynthesis.cancel();}catch(err){}};
+$("swVoice").onclick=e=>{voiceOn=!voiceOn;e.currentTarget.classList.toggle("on",voiceOn);try{localStorage.setItem("limoon-timer-voice",voiceOn?"1":"0");}catch(err){}if(mode==="host")publishState();if(voiceOn)speakRemain(30);else try{speechSynthesis.cancel();}catch(err){}};
 $("swVibrate").onclick=e=>{vibrateOn=!vibrateOn;e.currentTarget.classList.toggle("on",vibrateOn);if(vibrateOn&&navigator.vibrate)navigator.vibrate(80);};
 $("promptSounds").addEventListener("click",e=>{
   const b=e.target.closest("button[data-sound]");if(!b)return;
@@ -1566,6 +1583,25 @@ $("endSounds").addEventListener("click",e=>{
 });
 renderSoundSettings();
 render();
+/* 電視瀏覽器常擋自動語音：先載入語音清單，遙控器/點擊第一次操作時解鎖並確認出聲 */
+try{if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}}catch(e){}
+if(IS_DISPLAY){
+  const unlockVoice=()=>{
+    document.removeEventListener("pointerdown",unlockVoice);
+    document.removeEventListener("keydown",unlockVoice);
+    try{
+      if(!("speechSynthesis" in window)||!effVoiceOn())return;
+      speechSynthesis.resume();
+      const u=new SpeechSynthesisUtterance("語音提醒已開啟");
+      u.lang="zh-TW";u.rate=1.05;
+      const v=speechSynthesis.getVoices().find(v=>/zh[-_]TW/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^zh/i.test(v.lang));
+      if(v)u.voice=v;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  };
+  document.addEventListener("pointerdown",unlockVoice);
+  document.addEventListener("keydown",unlockVoice);
+}
 </script>
 </body>
 </html>
