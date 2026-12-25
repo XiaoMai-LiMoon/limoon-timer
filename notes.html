@@ -134,6 +134,8 @@ width:100%;border:1.5px solid var(--line);background:var(--surface2);
 border-radius:9px;padding:7px 9px;min-height:54px;resize:vertical;line-height:1.45;
 }
 .dayevent-panel .ev-quick{margin-top:6px}
+.editor .dayevent-panel{margin:0 0 7px}
+.editor .dayevent-panel .ev-body{padding:0 11px 8px}
 
 /* ── Seat grid ─────────────────────────────────── */
 .seats{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
@@ -151,6 +153,14 @@ font-size:.68rem;font-weight:800;border-radius:999px;padding:0 7px;line-height:1
 .tag.wolf{background:var(--wolf-soft);color:var(--wolf)}
 .tag.neutral{background:var(--neutral-soft);color:var(--neutral)}
 .tag.none{background:var(--surface2);color:var(--muted)}
+.tag.gold{background:#fef3c7;color:#92400e}
+.tag.silver{background:#e2e8f0;color:#475569}
+.seat .tagrow{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;max-width:100%}
+.seat .tag.sub{font-size:.62rem;padding:0 5px}
+.chip.gold[aria-pressed="true"]{background:#fef3c7;color:#92400e}
+.chip.silver[aria-pressed="true"]{background:#e2e8f0;color:#475569}
+.subtagrow{display:flex;align-items:center;gap:5px;margin-top:5px}
+.subtagrow .sublabel{font-size:.82rem;font-weight:800;color:var(--muted)}
 .seat.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),var(--shadow)}
 .seat.dead{opacity:.55}
 .seat.dead .num{text-decoration:line-through;text-decoration-thickness:3px;color:var(--dead)}
@@ -452,6 +462,10 @@ text-decoration:none;text-align:center;
 </div>
 <p class="addhint" id="boardHint" style="margin:0 0 5px"></p>
 <div class="chips" id="identityChips"></div>
+<div class="subtagrow"><span class="sublabel">副標記</span><div class="chips" id="subTagChips">
+<button class="chip gold" data-subtag="gold" aria-pressed="false">金水</button>
+<button class="chip silver" data-subtag="silver" aria-pressed="false">銀水</button>
+</div></div>
 <div class="editbar" id="identityEditBar">
 <span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整標籤順序，順序會存在這台裝置。點標籤改文字和顏色，點 × 刪除（預設也能刪）。刪掉的標籤若已套用在玩家身上，會改回未標記，發言紀錄保留。</span>
 <button class="btn" id="identityRestoreBtn">恢復預設</button>
@@ -488,9 +502,16 @@ text-decoration:none;text-align:center;
 </details>
 </div>
 
+<details class="dayevent-panel" id="notePanel" open>
+<summary>
+<span class="ev-dot" aria-hidden="true"></span>
+<span class="ev-title" id="noteLabel">備註紀錄</span>
+<span class="ev-status" id="noteStatus">點開記錄備註</span>
+<span class="ev-chev" aria-hidden="true">▾</span>
+</summary>
+<div class="ev-body">
 <div class="field">
-<label for="noteInput" id="noteLabel">發言紀錄</label>
-<textarea id="noteInput" placeholder="把這位玩家說的重點記下來…"></textarea>
+<textarea id="noteInput" placeholder="把這位玩家說的重點記下來…" aria-label="備註紀錄"></textarea>
 </div>
 
 <div class="field quick">
@@ -521,6 +542,8 @@ text-decoration:none;text-align:center;
 </details>
 </div>
 
+</div>
+</details>
 <p class="saved-note">紀錄只保留在這次開啟的頁面，離開前請複製或下載保存。標籤和快速詞語的修改只存在這台裝置，開新局也不會清除。</p>
 </section>
 </div>
@@ -604,7 +627,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.2 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.3 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -736,7 +759,7 @@ loadSettings();
 
 function freshPlayers(){
 var arr = [];
-for (var i=0;i<MAX_PLAYERS;i++) arr.push({ identity:"none", alive:true, note:""});
+for (var i=0;i<MAX_PLAYERS;i++) arr.push({ identity:"none", alive:true, note:"", gold:false, silver:false});
 return arr;
 }
 var state = {
@@ -777,6 +800,7 @@ return NONE_FALLBACK; /* 標籤被刪掉時，未標記玩家仍顯示「未標�
 }
 function identityLabel(key){ return identityInfo(key).label;}
 function identityColor(key){ return identityInfo(key).color;}
+function subTagLabels(p){ var a=[]; if(p.gold)a.push("金水"); if(p.silver)a.push("銀水"); return a;}
 function displayName(seat){ return seat + " 號";}
 function memoText(){ return (state.memo || "").trim();}
 
@@ -804,12 +828,15 @@ b.className = "seat"
 + (p.alive? "": " dead")
 + (note? " has-note": "");
 b.setAttribute("aria-label", displayName(seat) + "，" + identityLabel(p.identity)
++ (subTagLabels(p).length? "，副標記" + subTagLabels(p).join("、"): "")
 + (p.alive? "，存活": "，已出局") + (note? "，已記錄備註": ""));
 b.setAttribute("aria-pressed", seat===state.selected? "true": "false");
 b.innerHTML =
 '<span class="deadmark">出局</span><span class="dot"></span>' +
 '<span class="num">' + seat + '</span>' +
-'<span class="tag ' + identityColor(p.identity) + '"></span>';
+'<span class="tagrow"><span class="tag ' + identityColor(p.identity) + '"></span>' +
+(p.gold? '<span class="tag sub gold">金水</span>': '') +
+(p.silver? '<span class="tag sub silver">銀水</span>': '') + '</span>';
 b.querySelector(".tag").textContent = identityLabel(p.identity);
 b.addEventListener("click", function(){
 state.selected = seat;
@@ -832,9 +859,15 @@ if (noteEl.dataset.seat !== String(state.selected) || document.activeElement !==
 noteEl.value = p.note || "";
 noteEl.dataset.seat = String(state.selected);
 }
+var noteText = (p.note || "").trim();
+$("noteStatus").textContent = noteText? noteText.split("\n")[0]: "點開記錄備註";
+$("notePanel").classList.toggle("has-event", !!noteText);
 var chips = $("identityChips").querySelectorAll("button[data-key]");
 for (var i=0;i<chips.length;i++)
 chips[i].setAttribute("aria-pressed", chips[i].dataset.key===p.identity? "true": "false");
+var schips = $("subTagChips").children;
+for (var k=0;k<schips.length;k++)
+schips[k].setAttribute("aria-pressed", p[schips[k].dataset.subtag]? "true": "false");
 var achips = $("aliveChips").children;
 for (var j=0;j<achips.length;j++)
 achips[j].setAttribute("aria-pressed", (achips[j].dataset.alive==="1")===p.alive? "true": "false");
@@ -1479,7 +1512,7 @@ who.className = "who";
 who.textContent = displayName(seat);
 var tag = document.createElement("span");
 tag.className = "tag " + identityColor(p.identity);
-tag.textContent = identityLabel(p.identity) + (p.alive? "": "・出局");
+tag.textContent = identityLabel(p.identity) + (subTagLabels(p).length? "・" + subTagLabels(p).join("・"): "") + (p.alive? "": "・出局");
 who.appendChild(document.createElement("br"));
 who.appendChild(tag);
 row.appendChild(who);
@@ -1555,7 +1588,7 @@ pn.className = "pname2";
 pn.textContent = displayName(seatF);
 var ptag = document.createElement("span");
 ptag.className = "tag " + identityColor(pf.identity);
-ptag.textContent = identityLabel(pf.identity);
+ptag.textContent = identityLabel(pf.identity) + (subTagLabels(pf).length? "・" + subTagLabels(pf).join("・"): "");
 var pstatus = document.createElement("span");
 pstatus.className = "pstatus";
 pstatus.textContent = pf.alive? "存活": "已出局";
@@ -1590,7 +1623,7 @@ function buildText(){
 var lines = ["狼人殺紀錄（" + state.count + " 人）", "", "【玩家】"];
 for (var seat=1; seat<=state.count; seat++){
 var p = state.players[seat-1];
-lines.push(displayName(seat) + "｜" + identityLabel(p.identity) + "｜" + (p.alive? "存活": "出局"));
+lines.push(displayName(seat) + "｜" + identityLabel(p.identity) + (subTagLabels(p).length? "｜副標記：" + subTagLabels(p).join("、"): "") + "｜" + (p.alive? "存活": "出局"));
 }
 lines.push("", "【備註】");
 var wrote = false;
@@ -1723,11 +1756,18 @@ $("tabOverview").addEventListener("click", function(){ setView(true);});
 
 $("noteInput").addEventListener("input", function(e){
 player().note = e.target.value;
-renderSeats();
+renderSeats(); renderEditor();
 });
 $("dayEventInput").addEventListener("input", function(e){
 state.memo = e.target.value;
 renderDayEvent();
+});
+$("subTagChips").addEventListener("click", function(e){
+var b = e.target.closest("button[data-subtag]");
+if (!b) return;
+var key = b.dataset.subtag;
+player()[key] = !player()[key];
+renderSeats(); renderEditor();
 });
 $("aliveChips").addEventListener("click", function(e){
 var b = e.target.closest("button[data-alive]");
