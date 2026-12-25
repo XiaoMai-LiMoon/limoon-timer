@@ -151,7 +151,7 @@ details.card summary{font-size:15px}
 table{font-size:14px}th,td{padding:5px 3px}.log{font-size:14px}
 footer{font-size:12px;padding:12px}
 @media(max-width:560px){.cmd{font-size:25px}.cmdsub{font-size:16px}.playbox{font-size:13px}.topbar button{width:36px;height:36px}}
-/* v2.3.5 night overview + night log */
+/* v2.3.6 night overview + night log */
 .idgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .idcell{background:#0a1830;border:1px solid #1c3a5e;border-radius:12px;padding:8px 10px;min-height:62px}
 .idcell .num{color:#38d6f5;font-weight:900;font-size:20px;line-height:1.1}
@@ -173,7 +173,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.3.5 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.6 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -414,6 +414,11 @@ function roleDone(r){return seatsOf(r).length>=roleCount(r);}
 function wolvesDone(){return [...new Set(curRoles())].filter(r=>ROLE_META[r].camp==="wolf").every(roleDone);}
 function specialsDone(){return [...new Set(curRoles())].filter(r=>r!=="平民").every(roleDone);}
 function campOf(seat){const role=S.identity[seat];if(role)return ROLE_META[role].camp;return wolvesDone()?"good":null;}
+function scoreSeat(seat,winner){const c=campOf(seat);if(!c||!winner)return null;
+ if(winner==="wolf")return c==="wolf"?10:-5;
+ if(winner==="good")return c==="wolf"?-8:6;
+ return null;}
+function roleLabel(seat){return S.identity[seat]||(wolvesDone()?"未登記（好人）":"未登記");}
 function aliveSeats(){const a=[];for(let i=1;i<=seatCount();i++)if(S.alive[i]!==false)a.push(i);return a;}
 function nameOf(s){return S.names[s]||"";}
 function seatLabel(s){return s+"號"+(nameOf(s)?" "+nameOf(s):"");}
@@ -1199,14 +1204,17 @@ function endGame(){
 /* ---------- 覆盤 ---------- */
 function renderRecap(){
  let h='<div class="card"><h2>🏁 覆盤</h2>';
- h+='<div class="row"><button class="'+(S.winner==="good"?"on":"sec")+'" onclick="S.winner=\'good\';render()">好人陣營勝</button>'
-   +'<button class="'+(S.winner==="wolf"?"on":"sec")+'" onclick="S.winner=\'wolf\';render()">狼人陣營勝</button></div>';
+ const lock=S.statsSaved?" disabled":"";
+ h+='<div class="row"><button class="'+(S.winner==="good"?"on":"sec")+'"'+lock+' onclick="S.winner=\'good\';render()">好人陣營勝</button>'
+   +'<button class="'+(S.winner==="wolf"?"on":"sec")+'"'+lock+' onclick="S.winner=\'wolf\';render()">狼人陣營勝</button></div>';
+ if(!wolvesDone())h+='<p class="warn-t">⚠️ 狼人身份尚未登記完，未登記座位還不能判定陣營，分數先不算；補登記後再記錄戰績。</p>';
+ if(S.statsSaved)h+='<p class="mut">戰績已記錄，勝負已鎖定，避免改了勝負但戰績沒跟著改。</p>';
  h+="<table><tr><th>號碼</th><th>姓名</th><th>身份</th><th>狀態</th><th>分數</th><th>MVP</th></tr>";
  for(let i=1;i<=seatCount();i++){
-   const role=S.identity[i]||"未登記";
-   const sc=S.winner&&S.identity[i]?scoreFor(role,S.winner):0;
-   h+="<tr><td>"+i+"號"+(S.sheriff===i?" 👮":"")+"</td><td>"+esc(nameOf(i))+"</td><td>"+esc(role)+"</td><td>"
-     +(S.alive[i]===false?"出局":"存活")+"</td><td>"+(S.winner?sc:"-")+'</td><td><button class="sec" style="padding:5px 9px;font-size:14px" onclick="S.mvp='+(S.mvp===i?0:i)+';render()">'+(S.mvp===i?"⭐ MVP":"選")+"</button></td></tr>";
+   const role=roleLabel(i);
+   const sc=scoreSeat(i,S.winner);
+   h+="<tr><td>"+i+"號"+(S.sheriff===i?" 👮":"")+'</td><td><input value="'+esc(nameOf(i))+'" placeholder="填姓名" style="min-width:70px;padding:5px" onchange="setName('+i+',this.value);render()"></td><td>'+esc(role)+"</td><td>"
+     +(S.alive[i]===false?"出局":"存活")+"</td><td>"+(sc===null?"-":sc)+'</td><td><button class="sec" style="padding:5px 9px;font-size:14px" onclick="S.mvp='+(S.mvp===i?0:i)+';render()">'+(S.mvp===i?"⭐ MVP":"選")+"</button></td></tr>";
  }
  h+="</table>";
  h+='<div class="row"><button class="sec" onclick="copyText(recapText())">📋 複製覆盤文字</button>'
@@ -1224,8 +1232,9 @@ function recapText(){
  const lines=["【LiMoon 狼人殺覆盤】"+board().name+" 房間 "+S.room,
   "結果："+(S.winner==="wolf"?"狼人陣營勝":S.winner==="good"?"好人陣營勝":"未定")];
  for(let i=1;i<=seatCount();i++){
-   lines.push(i+"號 "+(nameOf(i)||"")+" "+(S.identity[i]||"未登記")+" "+(S.alive[i]===false?"出局":"存活")
-     +(S.winner&&S.identity[i]?" "+scoreFor(S.identity[i],S.winner)+"分":"")+(S.mvp===i?" ⭐MVP":""));
+   const sc2=scoreSeat(i,S.winner);
+   lines.push(i+"號 "+(nameOf(i)||"")+" "+roleLabel(i)+" "+(S.alive[i]===false?"出局":"存活")
+     +(sc2===null?"":" "+sc2+"分")+(S.mvp===i?" ⭐MVP":""));
  }
  lines.push("— 流程 —");lines.push(...S.events);
  return lines.join("\n");
@@ -1240,13 +1249,17 @@ function downloadRecapImage(){
  const a=document.createElement("a");a.download="limoon-recap-"+(S.room||"game")+".png";a.href=c.toDataURL("image/png");a.click();
 }
 function saveStats(){
+ if(S.statsSaved)return;
+ if(!S.winner){alert("先選哪邊獲勝，再記錄戰績。");return;}
+ if(!wolvesDone()){alert("狼人身份尚未登記完，未登記座位還不能判定陣營。補登記狼人後再記錄。");return;}
+ const unnamed=[];for(let i=1;i<=seatCount();i++)if(!nameOf(i))unnamed.push(i+"號");
+ if(unnamed.length){alert("還有座位沒填姓名："+unnamed.join("、")+"。\n戰績依姓名累計，請在覆盤表填好姓名再記錄，這次還沒記錄。");return;}
  let stats={};try{stats=JSON.parse(localStorage.getItem("limoon_mc_stats")||"{}");}catch(e){}
  for(let i=1;i<=seatCount();i++){
-   const n=nameOf(i);if(!n||!S.identity[i])continue;
+   const n=nameOf(i),sc=scoreSeat(i,S.winner);if(sc===null)continue;
    const st=stats[n]=stats[n]||{games:0,wins:0,score:0};
-   st.games++;st.score+=scoreFor(S.identity[i],S.winner);
-   const wolf=ROLE_META[S.identity[i]].camp==="wolf";
-   if((S.winner==="wolf")===wolf)st.wins++;
+   st.games++;st.score+=sc;
+   if((S.winner==="wolf")===(campOf(i)==="wolf"))st.wins++;
  }
  localStorage.setItem("limoon_mc_stats",JSON.stringify(stats));
  S.statsSaved=true;render();
@@ -1308,11 +1321,11 @@ function openRules(){
 }
 function openStats(){
  let stats={};try{stats=JSON.parse(localStorage.getItem("limoon_mc_stats")||"{}");}catch(e){}
- const rows=Object.keys(stats).map(n=>({n,...stats[n]})).sort((a,b)=>b.score-a.score);
+ const rows=Object.keys(stats).map(n=>({n,...stats[n]})).sort((a,b)=>b.score-a.score||b.wins-a.wins||b.games-a.games);
  let h="<h2>🏆 戰績／排名</h2>";
  if(!rows.length)h+='<p class="mut">尚無戰績。覆盤頁按「記錄戰績」後依姓名累計。</p>';
- else{h+="<table><tr><th>姓名</th><th>場次</th><th>勝場</th><th>勝率</th><th>總分</th></tr>";
-  rows.forEach(r=>{h+="<tr><td>"+esc(r.n)+"</td><td>"+r.games+"</td><td>"+r.wins+"</td><td>"+Math.round(r.wins/r.games*100)+"%</td><td>"+r.score+"</td></tr>";});
+ else{h+="<table><tr><th>名次</th><th>姓名</th><th>場次</th><th>勝場</th><th>勝率</th><th>總分</th></tr>";
+  rows.forEach((r,idx)=>{h+="<tr><td>"+(idx+1)+"</td><td>"+esc(r.n)+"</td><td>"+r.games+"</td><td>"+r.wins+"</td><td>"+(r.games?Math.round(r.wins/r.games*100):0)+"%</td><td>"+r.score+"</td></tr>";});
   h+="</table>";}
  h+='<button class="danger" onclick="if(confirm(\'清除全部戰績？\')){localStorage.removeItem(\'limoon_mc_stats\');openStats();}">清除戰績</button>';
  openPanel(h);
