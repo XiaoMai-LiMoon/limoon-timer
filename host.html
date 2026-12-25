@@ -151,6 +151,17 @@ details.card summary{font-size:15px}
 table{font-size:14px}th,td{padding:5px 3px}.log{font-size:14px}
 footer{font-size:12px;padding:12px}
 @media(max-width:560px){.cmd{font-size:25px}.cmdsub{font-size:16px}.playbox{font-size:13px}.topbar button{width:36px;height:36px}}
+/* v2.3.5 night overview + night log */
+.idgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.idcell{background:#0a1830;border:1px solid #1c3a5e;border-radius:12px;padding:8px 10px;min-height:62px}
+.idcell .num{color:#38d6f5;font-weight:900;font-size:20px;line-height:1.1}
+.idcell .rc{font-weight:800;font-size:16px;margin-top:2px}
+.idcell .nm{color:#9db4d8;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcell.dead{opacity:.42}.idcell.dead .num{text-decoration:line-through}
+.logbox{background:#050b18;border:1px solid #1c3a5e;border-radius:14px;padding:12px;max-height:280px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.75}
+.logbtns{display:flex;gap:8px;margin-top:8px}
+.logbtns button{flex:1;margin:0;background:transparent;border:1px solid #2c4a85;color:#e8eef7;padding:12px 6px}
+.warnline{color:#f5b301;margin:8px 0;line-height:1.6}
 </style></head><body><div class="wrap">
 <div class="topbar">
  <div class="logo" style="cursor:pointer" title="回首頁" onclick="if(S.mode!=='player'){showHome=true;render();window.scrollTo(0,0);}">🐺 LiMoon <span>狼人殺 MC</span></div>
@@ -162,7 +173,7 @@ footer{font-size:12px;padding:12px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.3.4 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.3.5 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
@@ -377,7 +388,7 @@ function newState(){
  return {mode:"host",room:"",boardId:"wolfking",customRoles:{"預言家":1,"女巫":1,"獵人":1,"守衛":1,"平民":4,"狼人":4},
  rules:Object.assign({},DEFAULT_RULES),phase:"setup",night:1,step:0,names:{},seatTokens:{},joinReject:null,joinNotice:null,identity:{},alive:{},
  sheriff:0,idiotFlipped:{},potions:{save:true,poison:true},lastGuard:0,lastCharm:0,
- act:{},events:[],voteOpen:null,voteRound:0,playerVotes:{sheriff:{},exile:{}},voteText:{sheriff:"",exile:""},voteResult:{sheriff:"",exile:""},candidates:[],winner:null,mvp:0,statsSaved:false,
+ act:{},actDone:{},events:[],nightLog:[],voteOpen:null,voteRound:0,playerVotes:{sheriff:{},exile:{}},voteText:{sheriff:"",exile:""},voteResult:{sheriff:"",exile:""},candidates:[],winner:null,mvp:0,statsSaved:false,
  voice:true,autoVoice:false,msg:"",dayLog:[]};
 }
 S=newState();
@@ -387,6 +398,8 @@ if(!S.playerVotes||typeof S.playerVotes.sheriff!=="object"||typeof S.playerVotes
 if(!S.voteText||typeof S.voteText!=="object")S.voteText={sheriff:"",exile:""};
 if(!S.voteResult||typeof S.voteResult!=="object")S.voteResult={sheriff:"",exile:""};
 if(typeof S.voteRound!=="number")S.voteRound=0;
+if(!Array.isArray(S.nightLog))S.nightLog=[];
+if(!S.actDone||typeof S.actDone!=="object"){S.actDone={};["guard","knife","poison","charm","check"].forEach(k=>{if(S.act&&S.act[k])S.actDone[k]=true;});}
 if(!S.seatTokens||typeof S.seatTokens!=="object")S.seatTokens={};
 let me={seat:0,name:"",token:localStorage.getItem("limoon_mc_token")||Math.random().toString(36).slice(2,10),reclaimed:false,lastNoticeT:0};
 localStorage.setItem("limoon_mc_token",me.token);
@@ -432,6 +445,22 @@ function undoStep(){
  closePanel();render(); // render 內含 save()+publish()，同步存檔與玩家端
 }
 function logEvent(t){S.events.push(t);}
+function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+function logNight(t){
+ if(!Array.isArray(S.nightLog))S.nightLog=[];
+ const last=S.nightLog[S.nightLog.length-1];
+ if(last&&last.replace(/^\[\d{2}:\d{2}\] /,"")===t)return;
+ S.nightLog.push("["+nowHM()+"] "+t);
+}
+function rawNightLog(){
+ if(Array.isArray(S.nightLog)&&S.nightLog.length)return S.nightLog.join("\n");
+ return (S.events||[]).join("\n");
+}
+function downloadNightLog(){
+ const blob=new Blob([rawNightLog()],{type:"text/plain;charset=utf-8"});
+ const a=document.createElement("a");a.download="limoon-night-log-"+(S.room||"game")+".txt";
+ a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
 function speak(t){if(!S.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="zh-TW";u.rate=0.95;speechSynthesis.speak(u);}catch(e){}}
 /* ---------- MQTT ---------- */
 function topicState(){return "limoon/mc/"+S.room+"/state";}
@@ -513,8 +542,8 @@ ALL_ROLES.forEach((r,i)=>{window["toggleRegIdx_"+i]=s=>toggleReg(r,s);});
 function toggleReg(role,seat){
  if(S.identity[seat]!==role&&seatsOf(role).length>=roleCount(role)){alert(role+" 已登記滿 "+roleCount(role)+" 人，先取消一位再改。");return;}
  pushUndo("登記身分 "+seat+"號"+role);
- if(S.identity[seat]===role)delete S.identity[seat];
- else S.identity[seat]=role;
+ if(S.identity[seat]===role){delete S.identity[seat];logNight("身份取消登記："+seat+"號＝"+role);}
+ else{S.identity[seat]=role;logNight("身份登記："+seat+"號＝"+role);}
  inferVillagers();save();keepScroll=true;render();
 }
 function inferVillagers(){
@@ -674,13 +703,16 @@ function startGame(){
  if(!S.room)createRoom();
  S.identity={};S.alive={};for(let i=1;i<=n;i++)S.alive[i]=true;
  S.sheriff=0;S.idiotFlipped={};S.potions={save:true,poison:true};S.lastGuard=0;S.lastCharm=0;
- S.night=1;S.events=[];S.winner=null;S.mvp=0;S.statsSaved=false;S.candidates=[];S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};S.voteOpen=null;
+ S.night=1;S.events=[];S.nightLog=[];S.winner=null;S.mvp=0;S.statsSaved=false;S.candidates=[];S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};S.voteOpen=null;
  logEvent("開局："+board().name+"（"+n+"人）");
+ logNight("【開局】板子："+board().name.replace(/^\d+\s+/,"").replace(/^＋\s*/,"")+"　流程："+buildSteps().map(x=>x.title.replace("請睜眼","").replace("天亮了","天亮")).join(" → "));
  startNight();
 }
 function startNight(){
  S.phase="night";S.step=0;
  S.act={guard:0,knife:0,save:false,poison:0,charm:0,check:0,checkResult:"",notes:{}};
+ S.actDone={};
+ logNight("—— 第"+S.night+"夜 ——");
  S.msg="第 "+S.night+" 夜，天黑請閉眼";
  render();speakStep();
 }
@@ -736,6 +768,57 @@ function stepNav(d){
  render();speakStep();scrollToId("cmdCard");
 }
 function actBtn(label,sel,fn){return '<button class="'+(sel?"on":"sec")+'" onclick="'+fn+'">'+label+"</button>";}
+const ROLE_CHAR={"預言家":"預","女巫":"女","獵人":"獵","白癡":"白","守衛":"守","騎士":"騎","平民":"民","狼人":"狼","狼王":"王","狼美人":"美","白狼王":"白王","守墓人":"墓","攝夢人":"夢","魔術師":"魔","惡靈騎士":"惡","血月使徒":"血","石像鬼":"石"};
+const ROLE_COLOR={"預言家":"#38d6f5","女巫":"#c084fc","獵人":"#fb923c","白癡":"#f9a8d4","守衛":"#4ade80","騎士":"#facc15","平民":"#d8c49a"};
+function roleCharColor(r){
+ if(ROLE_COLOR[r])return ROLE_COLOR[r];
+ return ROLE_META[r]&&ROLE_META[r].camp==="wolf"?"#ff7b8a":"#94a3b8";
+}
+function nightWarnings(){
+ const roles=curRoles(),has=r=>roles.includes(r),done=S.actDone||{},warn=[];
+ const aliveRole=r=>{const ss=seatsOf(r);return !ss.length||ss.some(s=>S.alive[s]!==false);};
+ [...new Set(roles)].filter(r=>r!=="平民").forEach(r=>{
+   const need=roleCount(r),got=seatsOf(r).length;
+   if(got<need)warn.push(r+"身份（還差"+(need-got)+"人）");
+ });
+ if(has("守衛")&&aliveRole("守衛")&&!done.guard)warn.push("守衛守護");
+ const wolfRoles=["狼人","狼王","狼美人","白狼王"].filter(has);
+ if(wolfRoles.length&&wolfRoles.some(aliveRole)&&!done.knife)warn.push("狼人刀口");
+ if(has("狼美人")&&aliveRole("狼美人")&&!done.charm)warn.push("狼美人魅惑");
+ if(has("女巫")&&aliveRole("女巫")&&S.potions.poison&&!S.act.save&&!done.poison)
+   warn.push("女巫毒藥（如果是空刀／不用，請按對應按鈕）");
+ if(has("預言家")&&aliveRole("預言家")&&!done.check)warn.push("預言家查驗");
+ Object.keys(ROLE_META).filter(r=>ROLE_META[r].record&&has(r)).forEach(r=>{
+   if(!(S.act.notes&&S.act.notes[r]))warn.push(r+"行動記錄");
+ });
+ return warn;
+}
+function nightOverview(){
+ const roles=curRoles(),has=r=>roles.includes(r);
+ let h='<div class="card"><div class="secttl">身份總覽</div><div class="idgrid">';
+ for(let i=1;i<=seatCount();i++){
+   const r=S.identity[i],dead=S.alive[i]===false;
+   h+='<div class="idcell'+(dead?" dead":"")+'"><div class="num">'+i+'</div>'
+     +'<div class="rc" style="color:'+(r?roleCharColor(r):"#7e93b8")+'">'+(r?(ROLE_CHAR[r]||r[0]):"？")+'</div>'
+     +(nameOf(i)?'<div class="nm">'+esc(nameOf(i))+'</div>':"")
+     +(dead?'<div class="nm bad-t">已出局</div>':"")+"</div>";
+ }
+ h+="</div>";
+ const noInput=[];
+ if(has("獵人"))noInput.push("獵人（被毒"+(S.rules.hunterPoisonGun?"仍可開槍":"不可以開槍")+"）");
+ if(has("白癡"))noInput.push("白癡");
+ if(has("騎士"))noInput.push("騎士（白天決鬥）");
+ if(noInput.length)h+='<p class="mut" style="margin:10px 0 0">無夜晚輸入：'+noInput.join("、")+"</p>";
+ const warn=nightWarnings();
+ if(warn.length)h+='<p class="warnline">⚠️ 尚未輸入：'+warn.join("、")+"</p>";
+ else h+='<p class="ok-t" style="margin:8px 0">✅ 本夜已輸入完整，可以天亮結算</p>';
+ h+='<button class="nextbig" onclick="applyDawn()">天亮結算</button>';
+ h+='<div class="secttl" style="margin-top:14px">夜晚日誌</div>';
+ h+='<div class="logbox" id="nightLogBox">'+esc(rawNightLog()||"尚無日誌")+"</div>";
+ h+='<div class="logbtns"><button onclick="copyText(rawNightLog())">複製原始日誌</button>'
+   +'<button onclick="downloadNightLog()">下載原始日誌</button></div>';
+ return h+"</div>";
+}
 function renderNight(){
  const steps=buildSteps(),st=steps[S.step]||steps[0];
  const aliveN=aliveSeats().length;
@@ -759,6 +842,7 @@ function renderNight(){
  steps.forEach((x,i)=>{
    h+='<div class="card stepsec'+(i===S.step?" cur":"")+'" id="stepSec'+i+'"><h2 style="color:#38d6f5">'+esc(x.title)+'</h2>'+nightStepBody(x)+"</div>";
  });
+ h+=nightOverview();
  const nxt=steps[S.step+1];
  h+='<div class="bottombar"><div class="inner"><span class="cur">'+esc(st.title)+' · '+(S.step+1)+"/"+steps.length+(S.autoVoice?' · <span id="autoCount2">'+fmtClock(autoLeft)+"</span>":"")+'</span>'
    +'<button class="sec" onclick="speakStep()">▶ 口令</button>'
@@ -767,15 +851,45 @@ function renderNight(){
    +"</div></div>";
  document.body.classList.add("hasbottom");
  $("app").innerHTML=h;
+ const lb=$("nightLogBox");if(lb)lb.scrollTop=lb.scrollHeight;
 }
 function targetGrid(key,opts){
  opts=opts||{};
  return seatGrid({selected:S.act[key]?[S.act[key]]:[],onClick:"setAct_"+key,
    disabled:s=>S.alive[s]===false||(opts.disabled&&opts.disabled(s))});
 }
-["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{pushUndo("夜晚行動 "+k+" "+s+"號");S.act[k]=S.act[k]===s?0:s;if(k==="check")S.act.checkResult="";save();keepScroll=true;render();};});
-function clearAct(key){pushUndo("夜晚行動清除 "+key);S.act[key]=0;keepScroll=true;render();}
-function toggleSave(){pushUndo("女巫解藥");S.act.save=!S.act.save;keepScroll=true;render();}
+const ACT_LABEL={guard:"守衛守護",knife:"狼人刀口",poison:"女巫毒藥",charm:"狼美人魅惑",check:"預言家查驗"};
+["guard","knife","poison","charm","check"].forEach(k=>{window["setAct_"+k]=s=>{
+ pushUndo("夜晚行動 "+k+" "+s+"號");
+ S.act[k]=S.act[k]===s?0:s;
+ if(!S.actDone)S.actDone={};
+ S.actDone[k]=S.act[k]!==0;
+ if(k==="check")S.act.checkResult="";
+ if(S.act[k]){
+   let extra="";
+   if(k==="check"){const c=campOf(s);if(c)extra="（"+(c==="wolf"?"狼人陣營":"好人陣營")+"）";}
+   logNight("第"+S.night+"夜 "+ACT_LABEL[k]+"："+s+"號"+extra);
+ }else logNight("第"+S.night+"夜 "+ACT_LABEL[k]+"：取消");
+ save();keepScroll=true;render();
+};});
+function clearAct(key){
+ pushUndo("夜晚行動清除 "+key);S.act[key]=0;
+ if(!S.actDone)S.actDone={};
+ S.actDone[key]=true;
+ const empty={guard:"空守",knife:"空刀",poison:"不用毒",charm:"取消魅惑",check:"取消查驗"};
+ logNight("第"+S.night+"夜 "+(ACT_LABEL[key]||key)+"："+(empty[key]||"取消"));
+ keepScroll=true;render();
+}
+function toggleSave(){
+ pushUndo("女巫解藥");S.act.save=!S.act.save;
+ logNight("第"+S.night+"夜 女巫解藥："+(S.act.save?("救"+S.act.knife+"號"):"取消救人"));
+ keepScroll=true;render();
+}
+function setNote(role,val){
+ S.act.notes[role]=val;
+ if(val&&val.trim())logNight("第"+S.night+"夜 "+role+"記錄："+val.trim());
+ save();keepScroll=true;render();
+}
 function nightStepBody(st){
  const R=S.rules;let h="";
  if(st.type==="close"){
@@ -856,7 +970,7 @@ function nightStepBody(st){
  if(st.type==="record"){
    h+=regGridIdx(st.role);
    h+='<p class="warn-t">「'+st.role+'」技能待法官確認，本系統只登記與記錄，不自動結算。</p>';
-   h+='<input placeholder="今晚行動記錄（法官手填）" value="'+esc(S.act.notes[st.role]||"")+'" onchange="S.act.notes[\''+st.role+'\']=this.value;save()">';
+   h+='<input placeholder="今晚行動記錄（法官手填）" value="'+esc(S.act.notes[st.role]||"")+'" onchange="setNote(\''+st.role+'\',this.value)">';
  }
  if(st.type==="dawn")h+=dawnPreview();
  return h;
@@ -901,6 +1015,7 @@ function applyDawn(){
  if(S.act.charm)detail.push("魅惑"+S.act.charm+"號");
  if(S.act.check)detail.push("預言家查"+S.act.check+"號");
  logEvent("第"+S.night+"夜："+detail.join("，")+" → "+(r.deaths.length?r.deaths.map(s=>s+"號死亡（"+r.why[s]+"）").join("、"):"平安夜"));
+ logNight("第"+S.night+"夜結算："+(r.deaths.length?r.deaths.map(s=>s+"號死亡（"+r.why[s]+"）").join("、"):"平安夜"));
  r.deaths.forEach(s=>{S.alive[s]=false;});
  S.msg=r.deaths.length?("昨晚死亡："+r.deaths.map(s=>s+"號").join("、")):"昨晚平安夜";
  S.phase="day";S.voteOpen=null;S.playerVotes={sheriff:{},exile:{}};S.voteText={sheriff:"",exile:""};S.voteResult={sheriff:"",exile:""};
