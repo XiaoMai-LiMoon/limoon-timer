@@ -103,6 +103,42 @@ h2{font-size:23px}button{border-radius:14px}
 .listrow{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:17px 6px;background:transparent;border:0;border-bottom:1px solid #1c3a5e;color:#e8eef7;text-align:left;font-size:19px;border-radius:0}
 .listrow:last-child{border-bottom:0}.listrow .arr{margin-left:auto;color:#7e93b8}
 .secttl{color:#38d6f5;font-size:20px;margin:4px 0 8px}
+
+/* v2.2.1 compact phone scale */
+body{font-size:15px;line-height:1.4}
+.wrap{max-width:480px;padding:6px 8px 28px}
+.topbar{padding:5px 0;gap:5px}
+.logo{font-size:16px}.badge{font-size:14px;padding:4px 9px}
+.topbar button{width:38px;height:38px;font-size:16px;border-radius:10px}
+#undoBtn{font-size:14px;padding:0 8px}
+#conn{padding:6px 10px;border-radius:10px;font-size:13px}
+.card{padding:11px 12px;margin:9px 0;border-radius:16px}
+h1{font-size:20px}h2{font-size:17px;margin:2px 0 7px}h3{font-size:15px;margin:8px 0 4px}
+button{font-size:15px;padding:9px 12px;margin:3px;border-radius:10px}
+input,select,textarea{font-size:15px;padding:8px;margin:4px 0}
+.cmd{font-size:26px;margin:7px 0 3px}
+.cmdsub{font-size:17px;margin:8px 0;line-height:1.45}
+.meta{font-size:13px}.meta b{font-size:15px}.meta .pilltag{font-size:12px;padding:1px 8px}
+.playbox{padding:9px;font-size:14px;gap:8px;border-radius:12px}
+.playbox button{font-size:16px;padding:11px 14px;border-radius:10px}
+.navrow{gap:7px;margin:8px 0}.navrow button{padding:10px 6px;font-size:15px;border-radius:10px}
+.nextbig{font-size:16px;padding:12px;border-radius:10px}
+.pills{gap:7px;margin:9px 0}.pill{padding:6px 12px;font-size:14px}.pill b{font-size:15px}
+details.card summary{font-size:15px}
+.grid6{gap:5px}.seatbtn{padding:9px 1px;font-size:16px;border-radius:10px}.seatbtn small{font-size:11px}
+.regsec,.actsec{padding:10px;margin:9px 0;border-radius:14px}
+.regsec h3{font-size:16px}.actsec h3{font-size:16px;margin-bottom:6px}
+.profile{gap:11px}.avatar{width:52px;height:52px;font-size:28px}
+.profile h2{font-size:19px}.profile input{font-size:14px;padding:6px 8px}
+.bigchoice{gap:8px;margin:9px 0}.bigchoice button{padding:17px 6px;font-size:19px;border-radius:14px}
+.bigchoice small{font-size:12px;margin-top:3px}
+.listrow{padding:11px 4px;font-size:15px;gap:8px}
+.secttl{font-size:16px}
+.board{padding:9px;font-size:15px}.board small{font-size:12px}
+.tag{font-size:13px;padding:1px 7px}.mut{font-size:13px}.big{font-size:26px}
+table{font-size:14px}th,td{padding:5px 3px}.log{font-size:14px}
+footer{font-size:12px;padding:12px}
+@media(max-width:560px){.cmd{font-size:25px}.cmdsub{font-size:16px}.playbox{font-size:13px}.topbar button{width:36px;height:36px}}
 </style></head><body><div class="wrap">
 <div class="topbar">
  <div class="logo" style="cursor:pointer" title="回首頁" onclick="if(S.mode!=='player'){showHome=true;render();window.scrollTo(0,0);}">🐺 LiMoon <span>狼人殺 MC</span></div>
@@ -114,7 +150,7 @@ h2{font-size:23px}button{border-radius:14px}
 </div>
 <div class="mut" id="conn" style="margin-top:6px">連線中…</div>
 <div id="app"></div>
-<footer>LiMoon 狼人殺 MC 主持台 v2.2.0 · © 2026 LiMoon<br>
+<footer>LiMoon 狼人殺 MC 主持台 v2.2.1 · © 2026 LiMoon<br>
 實體牌發牌，法官在夜晚逐角色登記號碼 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" style="color:#57b6ff">錯誤回報</a></footer>
 </div>
 <div id="overlay" class="overlay hidden"><div class="panel" id="panel"></div></div>
