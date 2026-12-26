@@ -343,13 +343,13 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.22 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.23 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
 <div id="fsOverlay" class="hidden" role="dialog" aria-label="全螢幕大字">
   <button id="fsExit">✕ 結束全螢幕</button>
-  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.22</div>
+  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.23</div>
   <div class="fs-speaker" id="fsSpeaker"></div>
   <div class="fs-next" id="fsNext"></div>
   <div class="fs-clock" id="fsClock">1:30</div>
@@ -628,9 +628,23 @@ function nextText(){
   return "下一位：<b>"+escapeHtml(playerLabel(nx))+"</b>　已發言 "+doneCount()+"/"+aliveCount();
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+/* 倒數速率鎖定：顯示剩餘時間最多以真實時間 1 秒/秒遞減。
+   語音音檔加速只影響音檔本身；時鐘校正（clockOffset）或系統時間跳動
+   不得讓倒數看起來變快。加秒/換人（endsAt 改變或剩餘變大）立即接受新值。 */
+let remainGuard={key:null,remain:null,mono:0};
 function currentRemainMs(){
-  if(S.running&&S.endsAt) return S.endsAt-(Date.now()+ (mode==="viewer"?clockOffset:0));
-  return S.remainMs;
+  if(!(S.running&&S.endsAt)){remainGuard={key:null,remain:null,mono:0};return S.remainMs;}
+  const raw=S.endsAt-(Date.now()+(mode==="viewer"?clockOffset:0));
+  const mono=(window.performance&&performance.now)?performance.now():Date.now();
+  const g=remainGuard;
+  if(g.key!==S.endsAt||g.remain===null||raw>g.remain+250){
+    remainGuard={key:S.endsAt,remain:raw,mono};return raw;
+  }
+  const elapsed=Math.max(0,mono-g.mono);
+  const floor=g.remain-elapsed; // 這段真實時間內最多只能少這麼多
+  const remain=Math.max(raw,floor);
+  remainGuard={key:S.endsAt,remain,mono};
+  return remain;
 }
 function chipHtml(i,clickable){
   const p=S.players[i];
