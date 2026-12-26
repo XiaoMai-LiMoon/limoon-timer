@@ -180,6 +180,28 @@
 
   <!-- 計時畫面（主持／觀看／單機共用）：倒數與主要控制在上，次要設定收合 -->
   <section id="stage" class="hidden">
+<!-- 模式與時間（次要設定，收合） -->
+      <details class="card fold" id="setupCard">
+        <summary id="setupSummary">⚙ 模式與時間（輪流 · 90 秒）</summary>
+        <div class="foldbody">
+          <div class="seg" role="tablist" aria-label="計時模式">
+            <button id="btnModeRot" class="sel">🔄 輪流計時</button>
+            <button id="btnModeSingle">👤 單人發言</button>
+          </div>
+          <p class="label" id="durLabel">每位發言時間（秒）</p>
+          <div class="grid3" id="presets">
+            <button data-sec="60">60</button>
+            <button data-sec="90">90</button>
+            <button data-sec="120">120</button>
+          </div>
+          <div class="stepper" style="margin-top:8px">
+            <button id="durMinus">−5</button>
+            <div class="val" id="durVal">90 秒</div>
+            <button id="durPlus">＋5</button>
+          </div>
+          <p class="hint" style="text-align:center;margin-top:4px">可設定 5～150 秒</p>
+        </div>
+      </details>
     <div class="card">
       <div id="roomInfo">
         <div class="roomrow">
@@ -231,28 +253,6 @@
         </div>
       </div>
 
-      <!-- 模式與時間（次要設定，收合） -->
-      <details class="card fold">
-        <summary id="setupSummary">⚙ 模式與時間（輪流 · 90 秒）</summary>
-        <div class="foldbody">
-          <div class="seg" role="tablist" aria-label="計時模式">
-            <button id="btnModeRot" class="sel">🔄 輪流計時</button>
-            <button id="btnModeSingle">👤 單人發言</button>
-          </div>
-          <p class="label" id="durLabel">每位發言時間（秒）</p>
-          <div class="grid3" id="presets">
-            <button data-sec="60">60</button>
-            <button data-sec="90">90</button>
-            <button data-sec="120">120</button>
-          </div>
-          <div class="stepper" style="margin-top:8px">
-            <button id="durMinus">−5</button>
-            <div class="val" id="durVal">90 秒</div>
-            <button id="durPlus">＋5</button>
-          </div>
-          <p class="hint" style="text-align:center;margin-top:4px">可設定 5～150 秒</p>
-        </div>
-      </details>
 
       <!-- 輪流設定（次要設定，收合；單人模式整區隱藏） -->
       <details class="card fold" id="rotCard">
@@ -343,13 +343,13 @@
     <p class="foot" id="stageFoot"></p>
   </section>
 
-  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.19 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
+  <footer class="copyright">© 2026 LiMoon · 發言計時器 v1.7.20 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">錯誤回報</a></footer>
 </div>
 
 <!-- 全螢幕大字 -->
 <div id="fsOverlay" class="hidden" role="dialog" aria-label="全螢幕大字">
   <button id="fsExit">✕ 結束全螢幕</button>
-  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.19</div>
+  <div id="fsVer">© 2026 LiMoon · 發言計時器 v1.7.20</div>
   <div class="fs-speaker" id="fsSpeaker"></div>
   <div class="fs-next" id="fsNext"></div>
   <div class="fs-clock" id="fsClock">1:30</div>
@@ -1116,6 +1116,7 @@ function enterStage(){
   $("home").classList.add("hidden");
   $("stage").classList.remove("hidden");
   $("controls").classList.toggle("hidden",mode==="viewer");
+  $("setupCard").classList.toggle("hidden",mode==="viewer");
   $("btnViewerFullscreen").classList.toggle("hidden",!(mode==="viewer"&&!IS_DISPLAY));
   $("roomInfo").classList.toggle("hidden",mode==="solo");
   updateViewerCount(); // 主持人一進房就看到「觀看中：0 台手機」，有人加入即跳增
