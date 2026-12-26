@@ -162,7 +162,8 @@ font-size:.68rem;font-weight:800;border-radius:999px;padding:1px 6px;line-height
 .tag.custom{background:#ede9fe;color:#5b21b6}
 .chip.custom[aria-pressed="true"]{background:#ede9fe;color:#5b21b6}
 .subtagrow{display:flex;align-items:flex-start;gap:5px;margin-top:5px;flex-wrap:wrap}
-.subtagrow .sublabel{font-size:.82rem;font-weight:800;color:var(--muted)}
+.subtagrow .sublabel{font-size:.82rem;font-weight:800;color:var(--muted);padding-top:5px}
+.subtagrow .mini-btn{margin-left:auto}
 .seat.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),var(--shadow)}
 .seat.dead{opacity:.55}
 .seat.dead .num{text-decoration:line-through;text-decoration-thickness:3px;color:var(--dead)}
@@ -458,15 +459,58 @@ text-decoration:none;text-align:center;
 </div>
 <p class="addhint" id="boardHint" style="margin:0 0 5px"></p>
 <div class="chips" id="identityChips"></div>
-<div class="subtagrow"><span class="sublabel">副標記</span><div class="chips" id="subTagChips"></div></div>
+<details class="addbox">
+<summary>＋ 新增身份標籤</summary>
+<div class="addrow">
+<input type="text" id="customIdentityInput" placeholder="身份名稱，例如：獵人" autocomplete="off" maxlength="12" aria-label="新增身份標籤詞語">
+<select id="customIdentityColor" aria-label="自定義身份顏色">
+<option value="god" selected>紫・神職</option>
+<option value="wolf">紅・狼人</option>
+<option value="good">綠・好人</option>
+<option value="neutral">黃・中立</option>
+<option value="none">灰・一般</option>
+</select>
+<button class="btn" id="addIdentityBtn">＋ 新增</button>
+</div>
+<p class="addhint">預設和自己新增的標籤都能改：按上方「編輯標籤」，點標籤改文字、點 × 刪除，刪錯可按「恢復預設」補回。修改只存在這台裝置，不影響其他人。</p>
+</details>
+<div class="subtagrow"><span class="sublabel">副標記</span><div class="chips" id="subTagChips"></div><button class="mini-btn" id="subTagEditBtn" aria-pressed="false">編輯副標記</button></div>
 <details class="addbox">
 <summary>＋ 新增副標記</summary>
 <div class="addrow">
 <input type="text" id="customSubTagInput" placeholder="副標記，例如：警徽流" autocomplete="off" maxlength="12" aria-label="新增副標記">
+<select id="customSubTagColor" aria-label="自定義副標記顏色">
+<option value="god" selected>紫・神職</option>
+<option value="wolf">紅・狼人</option>
+<option value="good">綠・好人</option>
+<option value="neutral">黃・中立</option>
+<option value="none">灰・一般</option>
+</select>
 <button class="btn" id="addSubTagBtn">＋ 新增</button>
 </div>
-<p class="addhint">自己新增的副標記只存在這台裝置，開新局也不會清除，點一下就能標記／取消這位玩家。</p>
+<p class="addhint">副標記可選顏色，只存在這台裝置，開新局也不會清除，點一下就能標記／取消這位玩家。按「編輯副標記」可改文字和顏色、點 × 刪除，刪錯可恢復預設。</p>
 </details>
+<div class="editbar" id="subTagEditBar">
+<span class="hint">點副標記改文字和顏色，點 × 刪除（金水／銀水也能刪）。刪掉的副標記會從已標記的玩家身上移除，紀錄保留。</span>
+<button class="btn" id="subTagRestoreBtn">恢復預設</button>
+</div>
+<div class="editform" id="subTagEditForm">
+<div class="ef-title">修改副標記</div>
+<div class="addrow">
+<input type="text" id="editSubTagInput" autocomplete="off" maxlength="12" aria-label="修改副標記文字">
+<select id="editSubTagColor" aria-label="修改副標記顏色">
+<option value="god">紫・神職</option>
+<option value="wolf">紅・狼人</option>
+<option value="good">綠・好人</option>
+<option value="neutral">黃・中立</option>
+<option value="none">灰・一般</option>
+<option value="gold">金・金水</option>
+<option value="silver">銀・銀水</option>
+</select>
+<button class="btn primary" id="saveSubTagEditBtn">儲存</button>
+<button class="btn" id="cancelSubTagEditBtn">取消</button>
+</div>
+</div>
 <div class="editbar" id="identityEditBar">
 <span class="hint">拖 ⠿ 或按 ◀ ▶ 自由調整標籤順序，順序會存在這台裝置。點標籤改文字和顏色，點 × 刪除（預設也能刪）。刪掉的標籤若已套用在玩家身上，會改回未標記，發言紀錄保留。</span>
 <button class="btn" id="identityRestoreBtn">恢復預設</button>
@@ -486,21 +530,6 @@ text-decoration:none;text-align:center;
 <button class="btn" id="cancelIdentityEditBtn">取消</button>
 </div>
 </div>
-<details class="addbox">
-<summary>＋ 新增身份標籤</summary>
-<div class="addrow">
-<input type="text" id="customIdentityInput" placeholder="身份名稱，例如：獵人" autocomplete="off" maxlength="12" aria-label="新增身份標籤詞語">
-<select id="customIdentityColor" aria-label="自定義身份顏色">
-<option value="god" selected>紫・神職</option>
-<option value="wolf">紅・狼人</option>
-<option value="good">綠・好人</option>
-<option value="neutral">黃・中立</option>
-<option value="none">灰・一般</option>
-</select>
-<button class="btn" id="addIdentityBtn">＋ 新增</button>
-</div>
-<p class="addhint">預設和自己新增的標籤都能改：按上方「編輯標籤」，點標籤改文字、點 × 刪除，刪錯可按「恢復預設」補回。修改只存在這台裝置，不影響其他人。</p>
-</details>
 </div>
 
 <details class="dayevent-panel" id="notePanel" open>
@@ -589,12 +618,12 @@ text-decoration:none;text-align:center;
 <input type="text" id="tplNameInput" placeholder="模板名稱，例如：我的標準版" autocomplete="off" maxlength="30" aria-label="模板名稱">
 <button class="btn primary" id="tplSaveBtn">儲存為模板</button>
 </div>
-<p class="addhint">同名模板會直接覆蓋更新。儲存時會一併存目前的身份標籤、玩家快速詞和備註快速詞。存好後點「套用」就能直接用，不用每次重打。</p>
+<p class="addhint">同名模板會直接覆蓋更新。儲存時會一併存目前的身份標籤、副標記、玩家快速詞和備註快速詞。存好後點「套用」就能直接用，不用每次重打。</p>
 <div class="tpl-sec">匯入模板</div>
 <div class="addrow">
 <input type="file" id="tplImportInput" accept=".txt,.json,text/plain,application/json" aria-label="上傳模板檔">
 </div>
-<p class="addhint">上傳模板文字檔（.txt），會加入「我的模板」，再點「套用」使用。下載的模板就是純文字，用記事本打開就能自己改；自己打一份也可以，格式：第一行「模板名稱：xxx」，接著「【備註】」下面寫備註內容，「【玩家備註】」下面寫每位玩家共用的備註（想分號碼寫就用「【1號備註】」「【2號備註】」…）。還可以加「【身份標籤】」每行寫「標籤名（顏色）」（顏色：紫／紅／綠／黃／灰，不寫當灰色）、「【玩家快速詞】」和「【備註快速詞】」每行一個詞；套用時有寫的段落會整組換上，沒寫就保留現有的。舊版 .json 模板也能匯入。</p>
+<p class="addhint">上傳模板文字檔（.txt），會加入「我的模板」，再點「套用」使用。下載的模板就是純文字，用記事本打開就能自己改；自己打一份也可以，格式：第一行「模板名稱：xxx」，接著「【備註】」下面寫備註內容，「【玩家備註】」下面寫每位玩家共用的備註（想分號碼寫就用「【1號備註】」「【2號備註】」…）。還可以加「【身份標籤】」每行寫「標籤名（顏色）」（顏色：紫／紅／綠／黃／灰，不寫當灰色）、「【副標記】」每行寫「副標記名（顏色）」（顏色同上，不寫當紫色）、「【玩家快速詞】」和「【備註快速詞】」每行一個詞；套用時有寫的段落會整組換上，沒寫就保留現有的。舊版 .json 模板也能匯入。</p>
 <div class="row" style="margin-top:18px">
 <button class="btn" id="tplDlgClose">關閉</button>
 </div>
@@ -628,7 +657,7 @@ text-decoration:none;text-align:center;
 </div>
 </div>
 
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.8 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0 16px">© 2026 LiMoon · 狼人殺紀錄版 v1.6.9 · <a href="https://forms.gle/JmNqi2zrfPN7xtE39" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:underline">錯誤回報</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -671,6 +700,8 @@ var DEFAULT_QUICK = ["跳預言家","查殺","金水","銀水","警徽流","自�
 var DEFAULT_EVENT_QUICK = ["警上","警下","投給","拿警徽"];
 /* 副標記預設金水／銀水，玩家可自己新增，存這台裝置 */
 var DEFAULT_SUBTAGS = ["金水","銀水"];
+var DEFAULT_SUBTAG_COLORS = { "金水":"gold", "銀水":"silver" };
+var SUBTAG_COLORS = ["god","wolf","good","neutral","none","gold","silver"];
 var MOVED_TO_EVENT = ["警上","警下","投給","拿警徽"];
 /* 舊版擅自加進預設的詞：開啟時從已存清單清掉一次（見 loadSettings 的一次性清理），
    清理後玩家自己再新增同樣的詞會正常保留 */
@@ -685,10 +716,13 @@ var identities = DEFAULT_IDENTITIES.map(function(d){ return { key:d.key, label:d
 var quickWords = DEFAULT_QUICK.slice();
 var eventQuickWords = DEFAULT_EVENT_QUICK.slice();
 var subTags = DEFAULT_SUBTAGS.slice();
+var subTagColors = { "金水":"gold", "銀水":"silver" };
 var customSeq = 0;
 /* 新裝置的預設本來就乾淨，視為已清理；只有舊版存過的清單需要清一次 */
 var presetCleanupV1 = true;
 var identityEditMode = false;
+var subTagEditMode = false;
+var editingSubTag = null;
 var quickEditMode = false;
 var eventQuickEditMode = false;
 var editingIdentityKey = null;
@@ -750,7 +784,13 @@ var word = w.trim().slice(0, 12);
 if (!word || seenSub[word]) return;
 seenSub[word] = true; subs.push(word);
 });
-if (subs.length) subTags = subs;
+subTags = subs; /* 全部刪掉也要記住，不能跳回預設 */
+subTagColors = {};
+subs.forEach(function(w){
+var c = (data.subTagColors && typeof data.subTagColors === "object")? data.subTagColors[w]: null;
+subTagColors[w] = SUBTAG_COLORS.indexOf(c)!== -1? c
+: (DEFAULT_SUBTAG_COLORS[w] || "god"); /* 舊版自訂副標記原本是紫色 */
+});
 }
 if (data && typeof data.boardId === "string" && (data.boardId === "" || BOARDS[Number(data.boardId)]))
 boardId = data.boardId;
@@ -765,7 +805,7 @@ saveSettings(); /* 寫回清理後的清單，之後不再重複清理 */
 function saveSettings(){
 try {
 window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-identities:identities, boardId:boardId, quickWords:quickWords, eventQuickWords:eventQuickWords, subTags:subTags, customSeq:customSeq, presetCleanupV1:presetCleanupV1
+identities:identities, boardId:boardId, quickWords:quickWords, eventQuickWords:eventQuickWords, subTags:subTags, subTagColors:subTagColors, customSeq:customSeq, presetCleanupV1:presetCleanupV1
 }));
 } catch(e){ /* 存不進去不擋使用，修改在本次開啟內有效 */ }
 }
@@ -814,7 +854,10 @@ return NONE_FALLBACK; /* 標籤被刪掉時，未標記玩家仍顯示「未標�
 }
 function identityLabel(key){ return identityInfo(key).label;}
 function identityColor(key){ return identityInfo(key).color;}
-function subTagClass(label){ return label==="金水"? "gold": (label==="銀水"? "silver": "custom");}
+function subTagClass(label){
+var c = subTagColors[label];
+return SUBTAG_COLORS.indexOf(c)!== -1? c: (DEFAULT_SUBTAG_COLORS[label] || "god");
+}
 function subTagLabels(p){
 var mine = (p && Array.isArray(p.subTags))? p.subTags: [];
 var a = subTags.filter(function(t){ return mine.indexOf(t)!== -1;});
@@ -824,15 +867,110 @@ return a;
 function buildSubTagChips(){
 var box = $("subTagChips");
 box.innerHTML = "";
+box.classList.toggle("editing", subTagEditMode);
+if (!subTags.length){
+var empty = document.createElement("span");
+empty.className = "chips-empty";
+empty.textContent = "目前沒有副標記，可在下方新增，或按「編輯副標記」恢復預設。";
+box.appendChild(empty);
+return;
+}
 subTags.forEach(function(label){
 var b = document.createElement("button");
-b.className = "chip " + subTagClass(label);
+b.className = "chip " + subTagClass(label) + (editingSubTag===label? " being-edited": "");
 b.textContent = label;
 b.dataset.subtag = label;
 b.setAttribute("aria-pressed", player().subTags.indexOf(label)!== -1? "true": "false");
-b.setAttribute("aria-label", "副標記「" + label + "」");
-box.appendChild(b);
+b.setAttribute("aria-label", subTagEditMode? "修改副標記「" + label + "」": "副標記「" + label + "」");
+if (!subTagEditMode){ box.appendChild(b); return;}
+var wrap = document.createElement("span");
+wrap.className = "chipwrap";
+var del = document.createElement("button");
+del.className = "chipdel";
+del.textContent = "×";
+del.dataset.subtagDel = label;
+del.setAttribute("aria-label", "刪除副標記「" + label + "」");
+wrap.appendChild(b); wrap.appendChild(del);
+box.appendChild(wrap);
 });
+}
+function deleteSubTag(label){
+var at = subTags.indexOf(label);
+if (at=== -1) return;
+subTags.splice(at, 1);
+delete subTagColors[label];
+var removed = 0;
+state.players.forEach(function(pl){
+var i = pl.subTags.indexOf(label);
+if (i!== -1){ pl.subTags.splice(i, 1); removed++;}
+});
+if (editingSubTag===label) closeSubTagEditor();
+saveSettings();
+buildSubTagChips();
+renderSeats(); renderEditor();
+toast("已刪除副標記「" + label + "」"
++ (removed? "，已從標記的玩家身上移除，紀錄保留": "")
++ "。刪錯可按「恢復預設」補回金水／銀水");
+}
+function openSubTagEditor(label){
+if (subTags.indexOf(label)=== -1) return;
+editingSubTag = label;
+$("editSubTagInput").value = label;
+$("editSubTagColor").value = subTagClass(label);
+$("subTagEditForm").classList.add("on");
+buildSubTagChips();
+$("editSubTagInput").focus();
+$("editSubTagInput").select();
+}
+function closeSubTagEditor(){
+editingSubTag = null;
+$("subTagEditForm").classList.remove("on");
+}
+function saveSubTagEdit(){
+if (!editingSubTag) return;
+var label = $("editSubTagInput").value.trim().slice(0, 12);
+if (!label){ toast("副標記文字不能是空的"); $("editSubTagInput").focus(); return;}
+if (label!== editingSubTag && subTags.indexOf(label)!== -1){
+toast("已經有「" + label + "」這個副標記了"); return;
+}
+var oldLabel = editingSubTag;
+var at = subTags.indexOf(oldLabel);
+if (at!== -1) subTags[at] = label;
+delete subTagColors[oldLabel];
+subTagColors[label] = $("editSubTagColor").value;
+if (label!== oldLabel) state.players.forEach(function(pl){
+var i = pl.subTags.indexOf(oldLabel);
+if (i!== -1) pl.subTags[i] = label;
+});
+closeSubTagEditor();
+saveSettings();
+buildSubTagChips();
+renderSeats(); renderEditor();
+toast(oldLabel===label? "已更新副標記「" + label + "」"
+: "已把副標記「" + oldLabel + "」改成「" + label + "」，已標記的玩家同步更新");
+}
+function restoreDefaultSubTags(){
+var missing = 0;
+DEFAULT_SUBTAGS.forEach(function(label){
+if (subTags.indexOf(label)=== -1){
+missing++; subTags.push(label);
+subTagColors[label] = DEFAULT_SUBTAG_COLORS[label];
+}
+});
+if (!missing){ toast("金水／銀水已經都在了，沒有需要補回的"); return;}
+saveSettings();
+buildSubTagChips();
+renderSeats(); renderEditor();
+toast("已補回 " + missing + " 個預設副標記，自己新增的也保留著");
+}
+function setSubTagEditMode(on){
+subTagEditMode = on;
+if (!on) closeSubTagEditor();
+var btn = $("subTagEditBtn");
+btn.textContent = on? "完成編輯": "編輯副標記";
+btn.setAttribute("aria-pressed", on? "true": "false");
+$("subTagEditBar").classList.toggle("on", on);
+buildSubTagChips();
 }
 function addCustomSubTag(){
 var input = $("customSubTagInput");
@@ -840,6 +978,7 @@ var word = input.value.trim().slice(0, 12);
 if (!word){ toast("先輸入想新增的副標記"); input.focus(); return;}
 if (subTags.indexOf(word)!== -1){ toast("已經有「" + word + "」這個副標記了"); return;}
 subTags.push(word);
+subTagColors[word] = $("customSubTagColor").value;
 input.value = "";
 saveSettings();
 buildSubTagChips(); renderEditor();
@@ -912,7 +1051,7 @@ $("notePanel").classList.toggle("has-event", !!noteText);
 var chips = $("identityChips").querySelectorAll("button[data-key]");
 for (var i=0;i<chips.length;i++)
 chips[i].setAttribute("aria-pressed", chips[i].dataset.key===p.identity? "true": "false");
-var schips = $("subTagChips").children;
+var schips = $("subTagChips").querySelectorAll("button[data-subtag]");
 for (var k=0;k<schips.length;k++)
 schips[k].setAttribute("aria-pressed", p.subTags.indexOf(schips[k].dataset.subtag)!== -1? "true": "false");
 var achips = $("aliveChips").children;
@@ -1810,9 +1949,12 @@ state.memo = e.target.value;
 renderDayEvent();
 });
 $("subTagChips").addEventListener("click", function(e){
+var del = e.target.closest("button[data-subtag-del]");
+if (del){ deleteSubTag(del.dataset.subtagDel); return;}
 var b = e.target.closest("button[data-subtag]");
 if (!b) return;
 var label = b.dataset.subtag;
+if (subTagEditMode){ openSubTagEditor(label); return;}
 var mine = player().subTags;
 var at = mine.indexOf(label);
 if (at=== -1) mine.push(label); else mine.splice(at, 1);
@@ -1832,6 +1974,17 @@ if (e.key==="Enter"){ e.preventDefault(); addCustomIdentity();}
 $("addSubTagBtn").addEventListener("click", addCustomSubTag);
 $("customSubTagInput").addEventListener("keydown", function(e){
 if (e.key==="Enter"){ e.preventDefault(); addCustomSubTag();}
+});
+$("subTagEditBtn").addEventListener("click", function(){
+setSubTagEditMode(!subTagEditMode);
+});
+$("subTagRestoreBtn").addEventListener("click", restoreDefaultSubTags);
+$("saveSubTagEditBtn").addEventListener("click", saveSubTagEdit);
+$("cancelSubTagEditBtn").addEventListener("click", function(){
+closeSubTagEditor(); buildSubTagChips();
+});
+$("editSubTagInput").addEventListener("keydown", function(e){
+if (e.key==="Enter"){ e.preventDefault(); saveSubTagEdit();}
 });
 $("addQuickBtn").addEventListener("click", addCustomQuick);
 $("customQuickInput").addEventListener("keydown", function(e){
@@ -2066,6 +2219,20 @@ var customTemplates = [];
    舊模板沒有這些欄位就完全不動現有標籤詞語。 */
 var IDENTITY_COLOR_LABELS = { god:"紫・神職", wolf:"紅・狼人", good:"綠・好人",
 neutral:"黃・中立", none:"灰・一般" };
+var SUBTAG_COLOR_LABELS = { god:"紫・神職", wolf:"紅・狼人", good:"綠・好人",
+neutral:"黃・中立", none:"灰・一般", gold:"金・金水", silver:"銀・銀水" };
+function subTagColorFromText(text){
+var t = String(text || "");
+if (SUBTAG_COLORS.indexOf(t.trim())!== -1) return t.trim();
+if (t.indexOf("金")!== -1) return "gold";
+if (t.indexOf("銀")!== -1) return "silver";
+if (t.indexOf("紫")!== -1) return "god";
+if (t.indexOf("紅")!== -1) return "wolf";
+if (t.indexOf("綠")!== -1) return "good";
+if (t.indexOf("黃")!== -1) return "neutral";
+if (t.indexOf("灰")!== -1) return "none";
+return "god"; /* 沒寫顏色當紫色，和舊版自訂副標記一樣 */
+}
 function identityColorFromText(text){
 var t = String(text || "");
 if (IDENTITY_COLORS.indexOf(t.trim())!== -1) return t.trim();
@@ -2110,6 +2277,23 @@ seen[word] = true; out.push(word);
 });
 return out;
 }
+function sanitizeTemplateSubTags(list){
+if (!Array.isArray(list)) return null;
+var seen = {}, out = [];
+list.forEach(function(it){
+var label = "", color = null;
+if (typeof it === "string"){ label = it.trim().slice(0, 12); }
+else if (it && typeof it.label === "string"){
+label = it.label.trim().slice(0, 12);
+color = it.color;
+}
+if (!label || seen[label]) return;
+seen[label] = true;
+out.push({ label:label,
+color:SUBTAG_COLORS.indexOf(color)!== -1? color: (DEFAULT_SUBTAG_COLORS[label] || "god")});
+});
+return out;
+}
 function sanitizeTemplate(data){
 if (!data || typeof data!== "object") return null;
 var name = typeof data.name=== "string"? data.name.trim().slice(0, 30): "";
@@ -2131,8 +2315,8 @@ var tplQuick = sanitizeTemplateWords(data.quickWords);
 if (tplQuick) tpl.quickWords = tplQuick;
 var tplEventQuick = sanitizeTemplateWords(data.eventQuickWords);
 if (tplEventQuick) tpl.eventQuickWords = tplEventQuick;
-var tplSubTags = sanitizeTemplateWords(data.subTags);
-if (tplSubTags) tpl.subTags = tplSubTags.map(function(w){ return w.slice(0, 12);});
+var tplSubTags = sanitizeTemplateSubTags(data.subTags);
+if (tplSubTags) tpl.subTags = tplSubTags;
 return tpl;
 }
 function loadTemplates(){
@@ -2174,8 +2358,11 @@ if (Array.isArray(tpl.eventQuickWords)){
 eventQuickWords = sanitizeTemplateWords(tpl.eventQuickWords);
 settingsChanged = true;
 }
-if (Array.isArray(tpl.subTags) && tpl.subTags.length){
-subTags = sanitizeTemplateWords(tpl.subTags).map(function(w){ return w.slice(0, 12);});
+if (Array.isArray(tpl.subTags)){
+var nextSubTags = sanitizeTemplateSubTags(tpl.subTags);
+subTags = nextSubTags.map(function(t){ return t.label;});
+subTagColors = {};
+nextSubTags.forEach(function(t){ subTagColors[t.label] = t.color;});
 settingsChanged = true;
 }
 if (settingsChanged){
@@ -2198,7 +2385,8 @@ lines.push("# 「模板名稱：」後面是模板名字；「人數：」可留
 lines.push("# 【備註】下面是備註欄內容；【玩家備註】下面是每位玩家共用的備註。");
 lines.push("# 想每個號碼不同，就把【玩家備註】換成【1號備註】【2號備註】…分開寫。");
 lines.push("# 【身份標籤】每行一個標籤，寫法「標籤名（顏色）」，顏色可填紫／紅／綠／黃／灰，不寫當灰色；順序就是顯示順序。");
-lines.push("# 【玩家快速詞】、【備註快速詞】和【副標記】每行一個詞，順序就是顯示順序。");
+lines.push("# 【副標記】每行一個，寫法「副標記名（顏色）」，顏色可填紫／紅／綠／黃／灰／金／銀，不寫當紫色；順序就是顯示順序。");
+lines.push("# 【玩家快速詞】和【備註快速詞】每行一個詞，順序就是顯示順序。");
 lines.push("# 套用模板時，有寫標籤/詞語段落就會整組換上；整段刪掉就保留裝置上現有的標籤詞語。");
 lines.push("");
 lines.push("模板名稱：" + tpl.name);
@@ -2239,7 +2427,11 @@ tpl.eventQuickWords.forEach(function(w){ lines.push(w);});
 if (Array.isArray(tpl.subTags)){
 lines.push("");
 lines.push("【副標記】");
-tpl.subTags.forEach(function(w){ lines.push(w);});
+tpl.subTags.forEach(function(t){
+var label = typeof t === "string"? t: t.label;
+var color = typeof t === "string"? (DEFAULT_SUBTAG_COLORS[label] || "god"): t.color;
+lines.push(label + "（" + (SUBTAG_COLOR_LABELS[color] || SUBTAG_COLOR_LABELS.god) + "）");
+});
 }
 return lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }
@@ -2319,7 +2511,11 @@ return { label:lineText.trim(), color:"none" }; /* 沒寫顏色當灰 */
 }
 if (quickLines) data.quickWords = quickLines;
 if (eventQuickLines) data.eventQuickWords = eventQuickLines;
-if (subTagLines) data.subTags = subTagLines;
+if (subTagLines) data.subTags = subTagLines.map(function(lineText){
+var mm = lineText.match(/^(.+?)\s*[（(]([^）)]*)[）)]\s*$/);
+if (mm) return { label:mm[1].trim(), color:subTagColorFromText(mm[2]) };
+return { label:lineText.trim(), color:DEFAULT_SUBTAG_COLORS[lineText.trim()] || "god" };
+});
 return sanitizeTemplate(data);
 }
 function downloadTemplate(tpl){
@@ -2364,7 +2560,7 @@ parts.push("備註快速詞 " + tpl.eventQuickWords.length + " 個：" +
 (tpl.eventQuickWords.join("、") || "（無）"));
 if (Array.isArray(tpl.subTags))
 parts.push("副標記 " + tpl.subTags.length + " 個：" +
-(tpl.subTags.join("、") || "（無）"));
+(tpl.subTags.map(function(t){ return typeof t === "string"? t: t.label;}).join("、") || "（無）"));
 return parts.join("\n");
 }
 function renderTemplateList(){
@@ -2433,7 +2629,7 @@ var notes = [];
 for (var seat=1; seat<=state.count; seat++) notes.push(state.players[seat-1].note || "");
 var tpl = { name:name, memo:state.memo || "", playerNotes:notes, count:state.count,
 identities:identities.map(function(i){ return { key:i.key, label:i.label, color:i.color};}),
-quickWords:quickWords.slice(), eventQuickWords:eventQuickWords.slice(), subTags:subTags.slice() };
+quickWords:quickWords.slice(), eventQuickWords:eventQuickWords.slice(), subTags:subTags.map(function(label){ return { label:label, color:subTagClass(label)};}) };
 var existing = -1;
 for (var i=0;i<customTemplates.length;i++)
 if (customTemplates[i].name===name) existing = i;
